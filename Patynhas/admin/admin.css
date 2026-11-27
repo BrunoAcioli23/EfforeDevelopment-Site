@@ -5,8 +5,15 @@
    ========================================================= */
 
 :root {
+  color-scheme: light;
   --paper: #FFF8F6;
-  --white: #FFFFFF;
+  --superficie: #FFFFFF;   /* fundo de cartões, campos e botões claros */
+  --sobre-cor: #FFFFFF;    /* texto em cima da cor de destaque (botão cheio, dia escolhido) */
+  --barra-fundo: rgba(255, 248, 246, .94);
+  --grafico-grade: #F1E4E0;
+  --grafico-base: #E2CFC9;
+  --realce: #FDF3E3;
+  --perigo-fundo: #FBE3E0;
   --blush: #FBEAE7;
   --linha: #F0D5D0;
   --rose-300: #EDB7B1;
@@ -37,6 +44,42 @@
   --abas: 64px;
 }
 
+/* ---------- Modo noite (o gatinho) ----------
+   Azul-noite, combinando com o céu do gatinho; o rosa da marca continua nos destaques.
+   A cor de destaque fica mais clara e o texto em cima dela fica escuro,
+   para manter o contraste dos botões cheios. */
+:root[data-tema="noite"] {
+  color-scheme: dark;
+  --paper: #12141F;
+  --superficie: #1B1E2D;
+  --sobre-cor: #241519;
+  --barra-fundo: rgba(18, 20, 31, .92);
+  --grafico-grade: #262A3D;
+  --grafico-base: #3A3F58;
+  --realce: #3B3424;
+  --perigo-fundo: #3D2232;
+  --blush: #2B2741;
+  --linha: #2C3045;
+  --rose-300: #9A6A78;
+  --rose-400: #B87570;
+  --rose-500: #CC8A84;
+  --rose-700: #E79C95;
+  --rose-800: #F4BCB6;
+  --mel-400: #E2BC7D;
+  --mel-600: #D9AC63;
+  --mel-700: #E8C489;
+  --cacau: #ECEAF4;
+  --cacau-soft: #C3C6D9;
+  --mudo: #8E93AD;
+  --ok: #7FD3A6;
+  --ok-fundo: #173328;
+  --alerta: #F2B66E;
+  --alerta-fundo: #352B1A;
+  --cinza: #B4B8C8;
+  --cinza-fundo: #2A2E3E;
+  --sombra: 0 12px 32px -16px rgba(0, 0, 0, .75);
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -47,6 +90,7 @@ body {
 }
 [hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { background-color: var(--superficie); }
 a { color: var(--rose-700); }
 img { display: block; max-width: 100%; }
 h1, h2, h3 { margin: 0; font-weight: 400; }
@@ -68,7 +112,7 @@ svg { flex: none; }
   border: 1.5px solid var(--rose-700);
   border-radius: 999px;
   background: var(--rose-700);
-  color: var(--white);
+  color: var(--sobre-cor);
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -78,20 +122,20 @@ svg { flex: none; }
 .bt:hover { background: var(--rose-800); border-color: var(--rose-800); }
 .bt:disabled { opacity: .5; cursor: default; }
 .bt svg { width: 1.15em; height: 1.15em; }
-.bt--linha { background: var(--white); color: var(--rose-700); }
+.bt--linha { background: var(--superficie); color: var(--rose-700); }
 .bt--linha:hover { background: var(--blush); color: var(--rose-800); }
 .bt--leve { background: transparent; border-color: transparent; color: var(--rose-700); padding-inline: .6rem; }
 .bt--leve:hover { background: var(--blush); border-color: transparent; color: var(--rose-800); }
 .bt--pequeno { min-height: 2.2rem; padding: .3rem .8rem; font-size: .9rem; }
-.bt--perigo { background: var(--white); border-color: var(--linha); color: var(--rose-800); }
-.bt--perigo:hover { background: #FBE3E0; border-color: var(--rose-400); color: var(--rose-800); }
+.bt--perigo { background: var(--superficie); border-color: var(--linha); color: var(--rose-800); }
+.bt--perigo:hover { background: var(--perigo-fundo); border-color: var(--rose-400); color: var(--rose-800); }
 .bt-icone {
   display: inline-grid;
   place-items: center;
   width: 2.5rem; height: 2.5rem;
   border: 1.5px solid var(--linha);
   border-radius: 50%;
-  background: var(--white);
+  background: var(--superficie);
   color: var(--rose-700);
   cursor: pointer;
 }
@@ -108,7 +152,7 @@ svg { flex: none; }
   padding: .45rem .75rem;
   border: 1.5px solid var(--linha);
   border-radius: 10px;
-  background: var(--white);
+  background: var(--superficie);
 }
 .campo textarea { min-height: 4.5rem; resize: vertical; }
 .campo input:focus, .campo select:focus, .campo textarea:focus, .entrada:focus {
@@ -135,10 +179,10 @@ svg { flex: none; }
   padding: .3rem .85rem;
   border: 1.5px solid var(--linha);
   border-radius: 999px;
-  background: var(--white);
+  background: var(--superficie);
   font-size: .92rem;
 }
-.ficha-op input:checked + span { background: var(--rose-700); border-color: var(--rose-700); color: var(--white); }
+.ficha-op input:checked + span { background: var(--rose-700); border-color: var(--rose-700); color: var(--sobre-cor); }
 .ficha-op input:focus-visible + span { outline: 3px solid var(--rose-700); outline-offset: 2px; }
 .ficha-op input:disabled + span { opacity: .4; }
 
@@ -157,7 +201,7 @@ svg { flex: none; }
   top: 3px; left: 3px;
   width: 18px; height: 18px;
   border-radius: 50%;
-  background: var(--white);
+  background: var(--superficie);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
   transition: transform .2s;
 }
@@ -179,7 +223,7 @@ svg { flex: none; }
   display: grid;
   gap: 1.1rem;
   padding: 2rem 1.75rem;
-  background: var(--white);
+  background: var(--superficie);
   border: 1px solid var(--linha);
   border-radius: 24px;
   box-shadow: var(--sombra);
@@ -208,7 +252,7 @@ svg { flex: none; }
   flex-direction: column;
   gap: 1.5rem;
   padding: 1.25rem 1rem;
-  background: var(--white);
+  background: var(--superficie);
   border-right: 1px solid var(--linha);
   z-index: 20;
 }
@@ -234,7 +278,7 @@ svg { flex: none; }
 .lateral__fim { margin-top: auto; display: grid; gap: .5rem; }
 .lateral__email { font-size: .82rem; color: var(--mudo); padding: 0 .75rem; overflow-wrap: anywhere; }
 
-.principal { padding: 0 1rem calc(var(--abas) + 1.5rem); max-width: 1180px; }
+.principal { padding: 0 1rem calc(var(--abas) + 1.5rem); min-width: 0; }
 .barra {
   position: sticky;
   top: 0;
@@ -245,7 +289,7 @@ svg { flex: none; }
   min-height: 64px;
   margin: 0 -1rem 1rem;
   padding: .6rem 1rem;
-  background: rgba(255, 248, 246, .94);
+  background: var(--barra-fundo);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--linha);
 }
@@ -261,7 +305,7 @@ svg { flex: none; }
   grid-template-columns: repeat(5, 1fr);
   height: var(--abas);
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--white);
+  background: var(--superficie);
   border-top: 1px solid var(--linha);
 }
 .abas a {
@@ -301,7 +345,7 @@ svg { flex: none; }
 /* ---------- Cartões e listas ---------- */
 
 .cartao {
-  background: var(--white);
+  background: var(--superficie);
   border: 1px solid var(--linha);
   border-radius: var(--raio);
   padding: 1rem 1.1rem;
@@ -317,7 +361,7 @@ svg { flex: none; }
   text-align: center;
   color: var(--cacau-soft);
 }
-.vazio svg { width: 56px; height: 56px; color: var(--rose-300); }
+.vazio > svg { width: 56px; height: 56px; color: var(--rose-300); }
 .carregando { padding: 2rem; text-align: center; color: var(--mudo); }
 
 .selo {
@@ -357,12 +401,12 @@ svg { flex: none; }
   background: transparent;
   cursor: pointer;
 }
-.semana button:hover { background: var(--white); border-color: var(--linha); }
+.semana button:hover { background: var(--superficie); border-color: var(--linha); }
 .semana__dia { font-size: .72rem; color: var(--mudo); }
 .semana__num { font-size: 1.1rem; font-weight: 500; }
 .semana__qtd { min-height: 1rem; font-size: .7rem; color: var(--rose-700); font-weight: 600; }
 .semana button[aria-pressed="true"] { background: var(--rose-700); border-color: var(--rose-700); }
-.semana button[aria-pressed="true"] span { color: var(--white); }
+.semana button[aria-pressed="true"] span { color: var(--sobre-cor); }
 .semana button.is-hoje:not([aria-pressed="true"]) { border-color: var(--rose-300); }
 .semana button.is-fechado .semana__num { color: var(--mudo); }
 
@@ -370,7 +414,7 @@ svg { flex: none; }
 .resumo-dia span {
   padding: .3rem .75rem;
   border-radius: 999px;
-  background: var(--white);
+  background: var(--superficie);
   border: 1px solid var(--linha);
   font-size: .86rem;
   color: var(--cacau-soft);
@@ -379,6 +423,7 @@ svg { flex: none; }
 
 .agenda-grade { display: grid; gap: 1.25rem; align-items: start; }
 @media (min-width: 1180px) { .agenda-grade { grid-template-columns: minmax(0, 1fr) 300px; } }
+@media (min-width: 1600px) { .agenda-grade { grid-template-columns: minmax(0, 1fr) 360px; } }
 
 .lista-ag { display: grid; gap: .65rem; }
 .ag {
@@ -386,7 +431,7 @@ svg { flex: none; }
   grid-template-columns: 4.2rem 1fr;
   gap: .25rem .9rem;
   padding: .9rem 1rem;
-  background: var(--white);
+  background: var(--superficie);
   border: 1px solid var(--linha);
   border-left: 4px solid var(--rose-700);
   border-radius: 12px;
@@ -429,7 +474,7 @@ svg { flex: none; }
 .busca svg { position: absolute; left: .8rem; top: 50%; translate: 0 -50%; width: 1.1rem; height: 1.1rem; color: var(--mudo); }
 .busca input { padding-left: 2.4rem; }
 
-.tabela-wrap { overflow-x: auto; background: var(--white); border: 1px solid var(--linha); border-radius: var(--raio); }
+.tabela-wrap { overflow-x: auto; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio); }
 .tabela { width: 100%; border-collapse: collapse; font-size: .92rem; }
 .tabela th, .tabela td { padding: .65rem .9rem; text-align: left; border-bottom: 1px solid var(--linha); vertical-align: top; }
 .tabela th { font-size: .78rem; font-weight: 600; color: var(--mudo); background: var(--paper); white-space: nowrap; }
@@ -448,7 +493,7 @@ svg { flex: none; }
   padding: .8rem 1rem;
   border: 1px solid var(--linha);
   border-radius: 12px;
-  background: var(--white);
+  background: var(--superficie);
   text-align: left;
   cursor: pointer;
 }
@@ -474,7 +519,7 @@ svg { flex: none; }
 @media (min-width: 1100px) { .numeros { grid-template-columns: repeat(6, 1fr); } }
 .numero {
   padding: .85rem 1rem;
-  background: var(--white);
+  background: var(--superficie);
   border: 1px solid var(--linha);
   border-radius: var(--raio);
 }
@@ -482,8 +527,8 @@ svg { flex: none; }
 .numero__valor { margin-top: .15rem; font-size: 1.55rem; font-weight: 600; line-height: 1.15; color: var(--cacau); }
 .numero__nota { margin-top: .15rem; font-size: .78rem; color: var(--mudo); }
 .numero--destaque { background: var(--rose-700); border-color: var(--rose-700); }
-.numero--destaque .numero__rotulo, .numero--destaque .numero__nota { color: rgba(255, 255, 255, .85); }
-.numero--destaque .numero__valor { color: var(--white); }
+.numero--destaque .numero__rotulo, .numero--destaque .numero__nota { color: var(--sobre-cor); opacity: .85; }
+.numero--destaque .numero__valor { color: var(--sobre-cor); }
 
 .graficos { display: grid; gap: 1rem; }
 @media (min-width: 900px) { .graficos { grid-template-columns: 1fr 1fr; } .grafico--largo { grid-column: 1 / -1; } }
@@ -492,8 +537,8 @@ svg { flex: none; }
 .grafico__alternar { font-size: .85rem; }
 .grafico svg { width: 100%; height: auto; overflow: visible; }
 .grafico .eixo { fill: var(--mudo); font-size: 11px; font-family: var(--font-body); }
-.grafico .grade { stroke: #F1E4E0; stroke-width: 1; }
-.grafico .base { stroke: #E2CFC9; stroke-width: 1; }
+.grafico .grade { stroke: var(--grafico-grade); stroke-width: 1; }
+.grafico .base { stroke: var(--grafico-base); stroke-width: 1; }
 .grafico .barra { fill: var(--rose-700); }
 .grafico .barra-alvo { fill: transparent; cursor: default; }
 .grafico .barra-alvo:hover + .barra, .grafico .barra.is-ativa { fill: var(--rose-800); }
@@ -506,7 +551,7 @@ svg { flex: none; }
   padding: .45rem .65rem;
   border-radius: 8px;
   background: var(--cacau);
-  color: var(--white);
+  color: var(--sobre-cor);
   font-size: .85rem;
   line-height: 1.35;
   box-shadow: var(--sombra);
@@ -522,7 +567,7 @@ svg { flex: none; }
   display: grid;
   gap: .6rem;
   padding: .8rem 1rem;
-  background: var(--white);
+  background: var(--superficie);
   border: 1px solid var(--linha);
   border-radius: 12px;
 }
@@ -541,11 +586,23 @@ svg { flex: none; }
   width: max-content;
   margin: 1rem 0 0 auto;
   padding: .35rem;
-  background: var(--white);
+  background: var(--superficie);
   border-radius: 999px;
   box-shadow: var(--sombra);
 }
 @media (min-width: 960px) { .salvar-fixo { bottom: 1rem; } }
+
+/* em telas largas: semana à esquerda, folgas e feriados ao lado */
+@media (min-width: 1280px) {
+  [data-secao="horarios"] > .pilha { grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: start; }
+  [data-secao="horarios"] > .pilha > .cartao:last-child { position: sticky; top: 5.5rem; }
+}
+/* ajustes: regras da agenda e mais opções lado a lado */
+@media (min-width: 1100px) {
+  [data-secao="ajustes"] > .pilha { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); align-items: start; }
+  [data-secao="ajustes"] > .pilha > :first-child { grid-row: span 99; }
+  [data-secao="ajustes"] > .pilha > :not(:first-child) { grid-column: 2; }
+}
 
 .bloqueio { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem 0; border-bottom: 1px dashed var(--linha); }
 .bloqueio:last-child { border-bottom: 0; }
@@ -569,6 +626,16 @@ svg { flex: none; }
 .porte-edit { display: grid; grid-template-columns: 7.5rem 1fr 1fr; gap: .5rem; align-items: end; padding: .6rem .7rem; background: var(--paper); border-radius: 10px; }
 .porte-edit .chave { min-height: 2.6rem; }
 .porte-edit--off .campo { opacity: .4; }
+.porte-edit__pelos { grid-column: 1 / -1; display: grid; grid-template-columns: 7.5rem repeat(3, 1fr); gap: .5rem; align-items: end; }
+.porte-edit__pelos > .dica { align-self: center; }
+.porte-edit--off .porte-edit__pelos { opacity: .4; }
+.servico-c__selos { display: flex; flex-wrap: wrap; gap: .35rem; }
+@media (max-width: 559px) {
+  .porte-edit { grid-template-columns: 1fr 1fr; }
+  .porte-edit > .chave { grid-column: 1 / -1; }
+  .porte-edit__pelos { grid-template-columns: repeat(3, 1fr); }
+  .porte-edit__pelos > .dica { grid-column: 1 / -1; }
+}
 
 /* ---------- Janela (modal) ---------- */
 
@@ -579,7 +646,7 @@ svg { flex: none; }
   padding: 0;
   border: 0;
   border-radius: 20px;
-  background: var(--white);
+  background: var(--superficie);
   color: var(--cacau);
   box-shadow: 0 30px 60px -20px rgba(60, 34, 28, .45);
   overflow: hidden;
@@ -611,12 +678,12 @@ svg { flex: none; }
   padding: .75rem 1rem;
   border-radius: 12px;
   background: var(--cacau);
-  color: var(--white);
+  color: var(--sobre-cor);
   box-shadow: var(--sombra);
   font-size: .93rem;
 }
 .aviso--erro { background: var(--rose-800); }
-.aviso--novo { background: var(--white); color: var(--cacau); border: 1.5px solid var(--rose-400); }
+.aviso--novo { background: var(--superficie); color: var(--cacau); border: 1.5px solid var(--rose-400); }
 .aviso button { margin-left: auto; background: none; border: 0; color: inherit; cursor: pointer; font-size: 1.1rem; line-height: 1; padding: 0 .2rem; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -626,7 +693,7 @@ svg { flex: none; }
 }
 @keyframes aviso-entra { from { opacity: 0; transform: translateY(12px); } }
 @keyframes janela-entra { from { opacity: 0; transform: translateY(10px) scale(.98); } }
-@keyframes realce-novo { 0%, 40% { background: #FDF3E3; } 100% { background: var(--white); } }
+@keyframes realce-novo { 0%, 40% { background: var(--realce); } 100% { background: var(--superficie); } }
 
 /* Em telas bem estreitas o botão do topo fica só com o ícone (o texto continua para leitores de tela) */
 @media (max-width: 420px) {
@@ -634,4 +701,96 @@ svg { flex: none; }
   [data-acoes-barra] .bt span {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
+}
+/* ---------- Dia e noite: cachorrinho ↔ gatinho ----------
+   O botão é um pedacinho de céu: de dia, o cachorrinho no céu amarelo;
+   ao clicar, ele "se põe" e o gatinho dorminhoco sobe no céu estrelado. */
+
+.tema {
+  position: relative;
+  flex: none;
+  width: 2.75rem; height: 2.75rem;
+  padding: 0;
+  border: 1.5px solid #F3D9A4;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+  background: linear-gradient(180deg, #FFE7B3 0%, #FFF4DD 100%);
+  isolation: isolate;
+  transition: background .5s, border-color .5s, transform .15s;
+}
+.tema:hover { transform: scale(1.06); }
+.tema:active { transform: scale(.94); }
+/* céu da noite e estrelinhas, que aparecem por cima do céu do dia */
+.tema::before, .tema::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity .5s;
+}
+.tema::before { background: linear-gradient(180deg, #241D3B 0%, #3B3160 100%); }
+.tema::after {
+  background:
+    radial-gradient(1.2px 1.2px at 22% 28%, #FFF 98%, transparent),
+    radial-gradient(1px 1px at 70% 18%, #FFF 98%, transparent),
+    radial-gradient(1.4px 1.4px at 84% 46%, #FFF6D6 98%, transparent),
+    radial-gradient(1px 1px at 14% 62%, #FFF 98%, transparent),
+    radial-gradient(1px 1px at 48% 12%, #FFF6D6 98%, transparent);
+}
+[data-tema="noite"] .tema { border-color: #4B4074; }
+[data-tema="noite"] .tema::before, [data-tema="noite"] .tema::after { opacity: 1; }
+
+.tema svg {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  transition: transform .55s cubic-bezier(.5, -0.3, .3, 1.35), opacity .35s;
+}
+/* de dia: cachorro no céu, gato escondido embaixo */
+.tema__cao { transform: none; }
+.tema__gato { transform: translateY(105%) rotate(25deg); opacity: 0; }
+/* de noite: o cachorro desce e o gato sobe */
+[data-tema="noite"] .tema__cao { transform: translateY(105%) rotate(-25deg); opacity: 0; }
+[data-tema="noite"] .tema__gato { transform: none; opacity: 1; }
+
+/* na tela de entrada o botão fica no canto */
+.tema--canto { position: fixed; top: max(1rem, env(safe-area-inset-top)); right: 1rem; z-index: 30; }
+
+/* durante a troca, as cores do painel mudam devagar em vez de piscar */
+@media (prefers-reduced-motion: no-preference) {
+  .trocando-tema body,
+  .trocando-tema body *:not(.tema, .tema *),
+  .trocando-tema body *:not(.tema, .tema *)::before,
+  .trocando-tema body *:not(.tema, .tema *)::after {
+    transition: background-color .45s ease, border-color .45s ease, color .45s ease, fill .45s ease, stroke .45s ease !important;
+  }
+  .tema.is-pulando { animation: tema-pula .5s ease; }
+}
+@keyframes tema-pula { 40% { transform: scale(.88); } 70% { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) {
+  .tema, .tema svg, .tema::before, .tema::after { transition: none; }
+}
+
+/* ---------- Barra de rolagem ----------
+   Pílula fina na cor de destaque; acompanha o modo dia/noite pelas variáveis.
+   Chrome, Edge e Safari usam o ::-webkit-scrollbar; o Firefox só aceita cores,
+   então ele recebe a versão simples (scrollbar-color). */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: var(--paper); }
+::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 999px;
+  background: var(--rose-300) padding-box;
+}
+::-webkit-scrollbar-thumb:hover { border-width: 3px; background: var(--rose-500) padding-box; }
+::-webkit-scrollbar-thumb:active { background: var(--rose-700) padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+/* tabelas, janelas e listas com rolagem: mais finas e sem trilho */
+body *::-webkit-scrollbar { width: 10px; height: 10px; }
+body *::-webkit-scrollbar-track { background: transparent; }
+body *::-webkit-scrollbar-thumb { border-width: 3px; }
+@supports (-moz-appearance: none) {
+  html { scrollbar-color: var(--rose-300) var(--paper); }
 }

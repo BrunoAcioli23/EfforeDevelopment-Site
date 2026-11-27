@@ -21,7 +21,7 @@
 
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/agendar.css">
-  <script>document.documentElement.classList.add("js");</script>
+  <script src="js/inicio.js"></script>
 </head>
 <body class="pagina-agenda">
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
@@ -94,6 +94,7 @@
       <nav class="menu" id="menu" aria-label="Principal" data-menu>
         <a href="index.html">Início</a>
         <a href="index.html#servicos">Serviços</a>
+        <a href="index.html#clubinho">Clubinho</a>
         <a href="index.html#duvidas">Dúvidas</a>
         <a href="index.html#contato">Contato</a>
         <a class="btn btn--mini btn--linha" href="index.html#contato" data-wa>
@@ -207,7 +208,7 @@
           <!-- ===== Etapa 2: o serviço ===== -->
           <section class="etapa" data-etapa="2" aria-labelledby="t-e2" hidden>
             <h2 id="t-e2" tabindex="-1">O que <span data-nome-pet>ele</span> vai fazer?</h2>
-            <p class="etapa__dica">O valor depende do porte e do pelo. Passamos o orçamento pelo WhatsApp.</p>
+            <p class="etapa__dica">Valores pela tabela da casa, conforme o porte e o pelo. O valor final é confirmado no atendimento.</p>
 
             <fieldset class="escolha escolha--servicos" aria-describedby="a-servico-erro">
               <legend class="sr">Serviço</legend>
@@ -220,13 +221,14 @@
             </fieldset>
             <p class="campo__erro" id="a-servico-erro" hidden>Escolha um serviço. Se estiver em dúvida, marque “Ainda não sei”.</p>
 
-            <fieldset class="campo campo--opcoes">
-              <legend>Quer incluir algum cuidado extra? <span class="opcional">(opcional)</span></legend>
+            <fieldset class="campo campo--opcoes" data-extras>
+              <legend>Quer incluir algum adicional? <span class="opcional">(opcional)</span></legend>
               <label class="chip"><input type="checkbox" name="extras" value="corte de unhas"><span>Corte de unhas</span></label>
               <label class="chip"><input type="checkbox" name="extras" value="limpeza de ouvidos"><span>Limpeza de ouvidos</span></label>
               <label class="chip"><input type="checkbox" name="extras" value="escovação de dentes"><span>Escovação de dentes</span></label>
               <label class="chip"><input type="checkbox" name="extras" value="retirada de subpelo"><span>Retirada de subpelo</span></label>
             </fieldset>
+            <p class="etapa__inclusos" data-inclusos hidden></p>
           </section>
 
           <!-- ===== Etapa 3: dia e período ===== -->
@@ -323,7 +325,8 @@
             <div><dt>Pet</dt><dd data-f="pet">—</dd></div>
             <div><dt>Perfil</dt><dd data-f="perfil">—</dd></div>
             <div><dt>Serviço</dt><dd data-f="servico">—</dd></div>
-            <div><dt>Extras</dt><dd data-f="extras">—</dd></div>
+            <div><dt>Adicionais</dt><dd data-f="extras">—</dd></div>
+            <div><dt>Valor</dt><dd data-f="valor">—</dd></div>
             <div><dt>Quando</dt><dd data-f="quando">—</dd></div>
           </dl>
           <div class="ficha__carimbo" aria-hidden="true">
@@ -383,6 +386,7 @@
 
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/precos.js"></script>
   <script src="js/main.js"></script>
   <script src="js/agendar.js"></script>
   <script src="js/animacoes.js"></script>

@@ -38,6 +38,11 @@ create table if not exists public.config_agenda (
   atualizado_em    timestamptz not null default now()
 );
 insert into public.config_agenda (id) values (1) on conflict (id) do nothing;
+-- Proteção contra quem tenta lotar a agenda com números inventados:
+-- no máximo N agendamentos pelo site por hora (somando todos os clientes).
+-- O painel não tem limite. Ajuste em Painel > Ajustes.
+alter table public.config_agenda
+  add column if not exists limite_site_hora int not null default 15 check (limite_site_hora between 1 and 200);
 
 -- ---------------------------------------------------------------------
 -- Horário de atendimento da semana (pode ter mais de uma faixa por dia,
@@ -138,6 +143,61 @@ create index if not exists agendamentos_inicio on public.agendamentos (inicio);
 create index if not exists agendamentos_cliente on public.agendamentos (cliente_id);
 
 -- ---------------------------------------------------------------------
+-- Preços como na tabela da loja
+--   servicos.categoria: banho (preço por pelagem), especial ou tosa
+--   servicos.para / extras.para: só cachorro, só gato ou os dois (vazio)
+--   servicos.clubinho: preço para quem é do Clubinho
+--   servico_portes.precos_pelo: { "curto": 75, "medio": 85, "longo": 100 }
+--   extras.precos_porte: { "pequeno": 25, "medio": 30, "grande": 30 }
+--   extras.grupo: tosa (acréscimo de tosa) ou adicional (acréscimo ao banho)
+-- ---------------------------------------------------------------------
+alter table public.servicos
+  add column if not exists categoria text not null default 'tosa' check (categoria in ('banho', 'especial', 'tosa')),
+  add column if not exists para text check (para in ('cachorro', 'gato')),
+  add column if not exists clubinho numeric(10, 2) check (clubinho >= 0),
+  add column if not exists a_partir_de boolean not null default false;
+alter table public.servico_portes
+  add column if not exists precos_pelo jsonb check (precos_pelo is null or jsonb_typeof(precos_pelo) = 'object');
+alter table public.extras
+  add column if not exists detalhe text check (length(detalhe) <= 200),
+  add column if not exists precos_porte jsonb check (precos_porte is null or jsonb_typeof(precos_porte) = 'object'),
+  add column if not exists para text check (para in ('cachorro', 'gato')),
+  add column if not exists grupo text not null default 'adicional' check (grupo in ('tosa', 'adicional')),
+  add column if not exists a_partir_de boolean not null default false;
+
+-- Preço de um serviço num porte: pela pelagem quando houver; sem pelagem
+-- informada, o menor (o site mostra "a partir de").
+create or replace function public.preco_porte(p_preco numeric, p_precos_pelo jsonb, p_pelo text)
+returns numeric
+language sql immutable
+set search_path = public
+as $$
+  select case
+    when exists (select 1 from jsonb_each_text(coalesce(p_precos_pelo, '{}'::jsonb)) j
+                  where j.key in ('curto', 'medio', 'longo') and j.value ~ '^[0-9]+([.][0-9]+)?$')
+    then coalesce(
+      (select j.value::numeric from jsonb_each_text(p_precos_pelo) j
+        where j.key = p_pelo and j.value ~ '^[0-9]+([.][0-9]+)?$'),
+      (select min(j.value::numeric) from jsonb_each_text(p_precos_pelo) j
+        where j.key in ('curto', 'medio', 'longo') and j.value ~ '^[0-9]+([.][0-9]+)?$'))
+    else p_preco
+  end
+$$;
+
+-- Preço de um adicional num porte: o do porte quando houver tabela por porte
+create or replace function public.preco_extra(p_preco numeric, p_precos_porte jsonb, p_porte text)
+returns numeric
+language sql immutable
+set search_path = public
+as $$
+  select case
+    when p_precos_porte is not null and p_precos_porte <> '{}'::jsonb
+    then case when (p_precos_porte ->> p_porte) ~ '^[0-9]+([.][0-9]+)?$' then (p_precos_porte ->> p_porte)::numeric end
+    else p_preco
+  end
+$$;
+
+-- ---------------------------------------------------------------------
 -- Segurança (RLS): o público só lê o que precisa para agendar.
 -- Agendamentos e clientes só passam pelas funções abaixo ou pelo painel.
 -- ---------------------------------------------------------------------
@@ -234,7 +294,7 @@ begin
         t_fim := t + make_interval(mins => duracao);
         exit when t_fim > dia + faixa.fecha;
 
-        if p_ignorar_antecedencia or t >= agora + make_interval(mins => c.antecedencia_min) then
+        if (p_ignorar_antecedencia and public.eh_admin()) or t >= agora + make_interval(mins => c.antecedencia_min) then
           if not exists (
             select 1 from public.bloqueios b
              where b.inicio < (t_fim at time zone c.fuso) and b.fim > (t at time zone c.fuso)
@@ -264,7 +324,8 @@ $$;
 -- O site só consegue agendar num horário que está livre de verdade.
 -- O painel (administrador) pode forçar um encaixe com p_forcar = true.
 -- Erros devolvidos (mensagem da exceção):
---   horario_indisponivel, dados_invalidos, servico_indisponivel, limite_cliente
+--   horario_indisponivel, dados_invalidos, servico_indisponivel, limite_cliente,
+--   muitos_agendamentos (limite por hora do site atingido)
 -- ---------------------------------------------------------------------
 create or replace function public.agendar(
   p_nome        text,
@@ -320,21 +381,31 @@ begin
 
   select * into c from public.config_agenda where id = 1;
   select * into v_serv from public.servicos s where s.id = p_servico and s.ativo;
-  select sp.minutos, sp.preco into v_duracao, v_preco
+  select sp.minutos, public.preco_porte(sp.preco, sp.precos_pelo, v_pelo) into v_duracao, v_preco
     from public.servico_portes sp where sp.servico_id = p_servico and sp.porte = v_porte;
-  if v_serv.id is null or v_duracao is null then
+  if v_serv.id is null or v_duracao is null
+     or (v_serv.para is not null and v_serv.para <> v_especie) then
     raise exception 'servico_indisponivel';
   end if;
 
-  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'nome', e.nome, 'minutos', e.minutos, 'preco', e.preco)
-                            order by e.ordem, e.id), '[]'::jsonb),
-         coalesce(sum(e.minutos), 0), sum(e.preco)
+  select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nome', x.nome, 'minutos', x.minutos, 'preco', x.preco)
+                            order by x.ordem, x.id), '[]'::jsonb),
+         coalesce(sum(x.minutos), 0), sum(x.preco)
     into v_extras, v_min_ext, v_preco_ext
-    from public.extras e
-   where e.id = any (coalesce(p_extras, '{}')) and e.ativo;
+    from (select e.id, e.nome, e.minutos, e.ordem, public.preco_extra(e.preco, e.precos_porte, v_porte) as preco
+            from public.extras e
+           where e.id = any (coalesce(p_extras, '{}')) and e.ativo
+             and (e.para is null or e.para = v_especie)) x;
 
   -- uma pessoa por vez: evita dois clientes pegarem o mesmo horário
   perform pg_advisory_xact_lock(hashtext('patynhas_agenda'));
+
+  if not v_admin and (
+    select count(*) from public.agendamentos a
+     where a.origem = 'site' and a.criado_em > now() - interval '1 hour'
+  ) >= c.limite_site_hora then
+    raise exception 'muitos_agendamentos';
+  end if;
 
   if not p_forcar and not exists (
     select 1 from public.horarios_disponiveis(p_servico, v_porte, p_extras, p_inicio::date, p_inicio::date, v_admin) h
@@ -365,12 +436,20 @@ begin
     insert into public.pets (cliente_id, nome, especie, porte, pelo, raca)
     values (v_cliente, v_pet_nome, v_especie, v_porte, v_pelo, v_raca)
     returning id into v_pet;
-  else
+  elsif v_admin then
     update public.pets p set
       especie = v_especie,
       porte   = v_porte,
       pelo    = coalesce(v_pelo, p.pelo),
       raca    = coalesce(v_raca, p.raca)
+    where p.id = v_pet;
+  else
+    -- pelo site, quem sabe o telefone de alguém não consegue alterar o pet
+    -- já cadastrado: só completa o que estiver em branco
+    update public.pets p set
+      porte = coalesce(p.porte, v_porte),
+      pelo  = coalesce(p.pelo, v_pelo),
+      raca  = coalesce(p.raca, v_raca)
     where p.id = v_pet;
   end if;
 
@@ -381,8 +460,8 @@ begin
     (cliente_id, pet_id, servico_id, servico_nome, porte, extras, inicio, fim, valor, observacoes, origem)
   values
     (v_cliente, v_pet, v_serv.id, v_serv.nome, v_porte, v_extras, v_inicio, v_fim,
-     case when v_preco is null and v_preco_ext is null then null
-          else coalesce(v_preco, 0) + coalesce(v_preco_ext, 0) end,
+     -- serviço "sob consulta" (sem preço no porte) fica sem valor previsto
+     case when v_preco is null then null else v_preco + coalesce(v_preco_ext, 0) end,
      nullif(btrim(coalesce(p_observacoes, '')), ''),
      case when v_admin then 'painel' else 'site' end)
   returning * into v_novo;
@@ -398,7 +477,8 @@ begin
 end;
 $$;
 
--- ----------------------------------------------------------------------- Salvar o horário da semana de uma vez (só administrador)
+-- ---------------------------------------------------------------------
+-- Salvar o horário da semana de uma vez (só administrador)
 -- p_faixas: [{ "dia_semana": 2, "abre": "08:00", "fecha": "12:00" }, ...]
 -- ---------------------------------------------------------------------
 create or replace function public.salvar_horarios(p_faixas jsonb)
@@ -416,15 +496,71 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- Salvar um serviço com seus portes numa operação só (só administrador).
+-- Se algo falhar no meio, nada é gravado: o serviço nunca fica sem portes.
+-- p_servico: { id?, nome, descricao, ordem, ativo, categoria, para, clubinho, a_partir_de,
+--              portes: { "pequeno": { "minutos": 60, "preco": 55,
+--                                     "precos_pelo": { "curto": 75, ... } }, ... } }
+-- ---------------------------------------------------------------------
+create or replace function public.salvar_servico(p_servico jsonb)
+returns jsonb
+language plpgsql volatile security definer
+set search_path = public
+as $$
+declare
+  v_id    bigint := nullif(p_servico ->> 'id', '')::bigint;
+  v_salvo public.servicos;
+begin
+  if not public.eh_admin() then raise exception 'sem_permissao'; end if;
+
+  if v_id is null then
+    insert into public.servicos (nome, descricao, ordem, ativo, categoria, para, clubinho, a_partir_de)
+    values (btrim(p_servico ->> 'nome'), nullif(btrim(coalesce(p_servico ->> 'descricao', '')), ''),
+            coalesce((p_servico ->> 'ordem')::int, 0), coalesce((p_servico ->> 'ativo')::boolean, true),
+            coalesce(nullif(p_servico ->> 'categoria', ''), 'tosa'), nullif(p_servico ->> 'para', ''),
+            nullif(p_servico ->> 'clubinho', '')::numeric, coalesce((p_servico ->> 'a_partir_de')::boolean, false))
+    returning * into v_salvo;
+  else
+    update public.servicos set
+      nome      = btrim(p_servico ->> 'nome'),
+      descricao = nullif(btrim(coalesce(p_servico ->> 'descricao', '')), ''),
+      ordem     = coalesce((p_servico ->> 'ordem')::int, 0),
+      ativo     = coalesce((p_servico ->> 'ativo')::boolean, true),
+      categoria = coalesce(nullif(p_servico ->> 'categoria', ''), 'tosa'),
+      para      = nullif(p_servico ->> 'para', ''),
+      clubinho  = nullif(p_servico ->> 'clubinho', '')::numeric,
+      a_partir_de = coalesce((p_servico ->> 'a_partir_de')::boolean, false)
+    where id = v_id
+    returning * into v_salvo;
+    if v_salvo.id is null then raise exception 'dados_invalidos'; end if;
+  end if;
+
+  delete from public.servico_portes where servico_id = v_salvo.id;
+  insert into public.servico_portes (servico_id, porte, minutos, preco, precos_pelo)
+  select v_salvo.id, k, (v ->> 'minutos')::int, nullif(v ->> 'preco', '')::numeric,
+         case when jsonb_typeof(v -> 'precos_pelo') = 'object' and v -> 'precos_pelo' <> '{}'::jsonb
+              then v -> 'precos_pelo' end
+    from jsonb_each(coalesce(p_servico -> 'portes', '{}'::jsonb)) as e(k, v)
+   where v is not null and v <> 'null'::jsonb;
+
+  return to_jsonb(v_salvo);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- Permissões das funções
 -- ---------------------------------------------------------------------
 revoke all on function public.horarios_disponiveis(bigint, text, bigint[], date, date, boolean) from public;
 revoke all on function public.agendar(text, text, jsonb, bigint, bigint[], timestamp, text, boolean) from public;
-revoke all on function public.salvar_horarios(jsonb) from public;
+revoke all on function public.salvar_horarios(jsonb) from public, anon;
+revoke all on function public.salvar_servico(jsonb) from public, anon;
 grant execute on function public.eh_admin() to anon, authenticated;
+grant execute on function public.preco_porte(numeric, jsonb, text) to anon, authenticated;
+grant execute on function public.preco_extra(numeric, jsonb, text) to anon, authenticated;
 grant execute on function public.horarios_disponiveis(bigint, text, bigint[], date, date, boolean) to anon, authenticated;
 grant execute on function public.agendar(text, text, jsonb, bigint, bigint[], timestamp, text, boolean) to anon, authenticated;
 grant execute on function public.salvar_horarios(jsonb) to authenticated;
+grant execute on function public.salvar_servico(jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- Avisar o painel em tempo real quando chega agendamento novo
@@ -447,41 +583,60 @@ declare s bigint;
 begin
   if not exists (select 1 from public.horarios_semana) then
     insert into public.horarios_semana (dia_semana, abre, fecha) values
-      (2, '08:00', '18:00'), (3, '08:00', '18:00'), (4, '08:00', '18:00'),
-      (5, '08:00', '18:00'), (6, '08:00', '14:00');
+      (1, '08:00', '17:00'), (2, '08:00', '17:00'), (3, '08:00', '17:00'),
+      (4, '08:00', '17:00'), (5, '08:00', '17:00'), (6, '08:00', '13:00');
   end if;
 
+  -- Catálogo da tabela de preços da loja. As durações são estimativas:
+  -- ajuste em Painel > Serviços (elas definem quantos horários cabem no dia).
   if not exists (select 1 from public.servicos) then
-    insert into public.servicos (nome, descricao, ordem) values
-      ('Banho', 'Shampoo e condicionador para o tipo de pelo, secagem e escovação.', 1) returning id into s;
-    insert into public.servico_portes (servico_id, porte, minutos) values
-      (s, 'pequeno', 60), (s, 'medio', 90), (s, 'grande', 120), (s, 'gato', 90);
+    insert into public.servicos (nome, descricao, ordem, categoria, para) values
+      ('Banho', 'Shampoo e condicionador para o tipo de pelo, secagem e escovação.', 1, 'banho', 'cachorro') returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, precos_pelo) values
+      (s, 'pequeno', 60,  '{"curto": 75, "medio": 85, "longo": 100}'),
+      (s, 'medio',   90,  '{"curto": 95, "medio": 115, "longo": 130}'),
+      (s, 'grande',  120, '{"curto": 130, "medio": 150, "longo": 200}');
 
-    insert into public.servicos (nome, descricao, ordem) values
-      ('Banho e tosa higiênica', 'Banho completo e acerto da região íntima, da barriga e das patinhas.', 2) returning id into s;
-    insert into public.servico_portes (servico_id, porte, minutos) values
-      (s, 'pequeno', 90), (s, 'medio', 120), (s, 'grande', 150), (s, 'gato', 120);
+    insert into public.servicos (nome, descricao, ordem, categoria, para) values
+      ('Banho de gato', null, 2, 'especial', 'gato') returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values (s, 'gato', 90, 100);
 
-    insert into public.servicos (nome, descricao, ordem) values
-      ('Banho e tosa na máquina', 'Pelo uniforme e fácil de cuidar, na altura que você preferir.', 3) returning id into s;
-    insert into public.servico_portes (servico_id, porte, minutos) values
-      (s, 'pequeno', 120), (s, 'medio', 150), (s, 'grande', 180);
+    insert into public.servicos (nome, descricao, ordem, categoria, para) values
+      ('Spitz Alemão + tosa higiênica', 'Banho especial para Spitz (Lulu da Pomerânia)', 3, 'especial', 'cachorro') returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values (s, 'pequeno', 90, 90);
 
-    insert into public.servicos (nome, descricao, ordem) values
-      ('Banho e tosa na tesoura', 'Acabamento à mão, no padrão da raça ou mais natural.', 4) returning id into s;
-    insert into public.servico_portes (servico_id, porte, minutos) values
-      (s, 'pequeno', 150), (s, 'medio', 180), (s, 'grande', 240);
+    insert into public.servicos (nome, descricao, ordem, categoria, para) values
+      ('Banho e tosa comercial', null, 4, 'tosa', 'cachorro') returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values
+      (s, 'pequeno', 120, 184), (s, 'medio', 150, 184), (s, 'grande', 180, 184);
 
-    insert into public.servicos (nome, descricao, ordem) values
-      ('Hidratação', 'Para pelos ressecados ou embaraçados, que voltam macios e com brilho.', 5) returning id into s;
-    insert into public.servico_portes (servico_id, porte, minutos) values
-      (s, 'pequeno', 90), (s, 'medio', 120), (s, 'grande', 150), (s, 'gato', 120);
+    insert into public.servicos (nome, descricao, ordem, categoria, clubinho) values
+      ('Tosa na máquina', 'Porte pequeno', 5, 'tosa', 70) returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values
+      (s, 'pequeno', 120, 145), (s, 'medio', 150, null), (s, 'grande', 180, null), (s, 'gato', 120, null);
+
+    insert into public.servicos (nome, descricao, ordem, categoria, clubinho) values
+      ('Tosa na tesoura', 'Acabamento feito à mão', 6, 'tosa', 70) returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values
+      (s, 'pequeno', 150, 170), (s, 'medio', 180, 170), (s, 'grande', 240, 170), (s, 'gato', 150, null);
+
+    insert into public.servicos (nome, descricao, ordem, categoria, para) values
+      ('Hand stripping', 'Remoção manual do pelo morto, para raças de pelo duro', 7, 'tosa', 'cachorro') returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values
+      (s, 'pequeno', 150, 250), (s, 'medio', 180, 250), (s, 'grande', 210, 250);
+
+    insert into public.servicos (nome, descricao, ordem, categoria, para) values
+      ('Trimming', 'Golden Retriever', 8, 'tosa', 'cachorro') returning id into s;
+    insert into public.servico_portes (servico_id, porte, minutos, preco) values (s, 'grande', 240, 420);
   end if;
 
   if not exists (select 1 from public.extras) then
-    insert into public.extras (nome, minutos, ordem) values
-      ('Corte de unhas', 10, 1), ('Limpeza de ouvidos', 10, 2),
-      ('Escovação de dentes', 10, 3), ('Retirada de subpelo', 30, 4);
+    insert into public.extras (nome, detalhe, minutos, preco, precos_porte, para, grupo, a_partir_de, ordem) values
+      ('Tosa higiênica', null, 20, null, '{"pequeno": 25, "medio": 30, "grande": 30}', 'cachorro', 'tosa', false, 1),
+      ('Harmonização facial', 'Aparar o chanel, arredondar a cabeça e o rostinho', 15, 15, null, 'cachorro', 'tosa', false, 2),
+      ('Hidratação / cronograma', 'Manutenção ou recuperação da pelagem', 20, 30, null, null, 'adicional', false, 3),
+      ('Cromoterapia no banho', null, 10, 10, null, null, 'adicional', false, 4),
+      ('Desembolo de nós', 'Valor conforme o nível do emaranhado', 20, 20, null, null, 'adicional', true, 5);
   end if;
 end $$;
 

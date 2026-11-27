@@ -61,7 +61,9 @@
   var mapa = $("[data-mapa]");
   var enderecoDeExemplo = /exemplo/i.test(e.rua || "");
   if (mapa && !enderecoDeExemplo) {
-    mapa.src = "https://www.google.com/maps?q=" + encodeURIComponent(enderecoCompleto) + "&output=embed";
+    // o mapa acha melhor o prédio sem "sala 3", "loja 2"...
+    var paraMapa = enderecoCompleto.replace(/,\s*(sala|loja|conjunto|cj|apto?|bloco)\b[^,]*/gi, "");
+    mapa.src = "https://www.google.com/maps?q=" + encodeURIComponent(paraMapa) + "&output=embed";
   } else if (mapa) {
     mapa.parentNode.hidden = true;
     $(".contato").classList.add("is-sem-mapa");

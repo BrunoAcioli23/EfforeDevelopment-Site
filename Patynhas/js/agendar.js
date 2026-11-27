@@ -74,6 +74,8 @@
   var api = null, catalogo = null, abertos = null;
   var livres = {}, chaveLivres = null, salvoServico = null, salvoExtras = [];
 
+  var U = window.PatynhasAPI ? window.PatynhasAPI.util : null;
+  function especieAtual() { return valor("especie") === "gato" ? "gato" : "cachorro"; }
   function porteAtual() {
     return valor("especie") === "gato" ? "gato" : semAcento(valor("porte") || "pequeno");
   }
@@ -82,6 +84,81 @@
   }
   function extrasPorIds(ids) {
     return catalogo ? catalogo.extras.filter(function (e) { return ids.indexOf(String(e.id)) > -1; }) : [];
+  }
+
+  /* =====================================================================
+     MODO WHATSAPP: serviços e valores da tabela (js/config.js > precos)
+     ===================================================================== */
+
+  var PP = window.PatynhasPrecos;
+  var AINDA_NAO_SEI = "Ainda não sei, quero uma indicação";
+
+  function petAtual() {
+    return {
+      especie: valor("especie") === "gato" ? "gato" : "cachorro",
+      porte: semAcento(valor("porte") || "pequeno"),
+      pelo: semAcento(valor("pelo")),
+    };
+  }
+
+  function desenharCatalogo() {
+    if (online || !PP) return;
+    var pet = petAtual();
+    var atual = valor("servico") || salvoServico;
+    var caixa = $(".escolha--servicos", form);
+    caixa.innerHTML = "";
+    caixa.appendChild(el("legend", "sr", "Serviço"));
+    var lista = PP.servicos(pet.especie, pet.porte, pet.pelo);
+    lista.push({ nome: AINDA_NAO_SEI, rotulo: "Ainda não sei", detalhe: "Conte como ele está e indicamos o melhor cuidado.", semPreco: true });
+    lista.forEach(function (s) {
+      var label = el("label", "cartao");
+      var input = el("input");
+      input.type = "radio"; input.name = "servico"; input.value = s.nome;
+      input.checked = s.nome === atual;
+      var c = el("span", "cartao__corpo");
+      c.appendChild(el("span", "cartao__nome", s.rotulo || s.nome));
+      if (s.detalhe) c.appendChild(el("span", "cartao__desc", s.detalhe));
+      if (!s.semPreco) {
+        var txt = PP.textoPreco(s.preco);
+        if (s.banho && s.preco && s.preco.aPartirDe) txt += ", conforme o pelo";
+        if (s.clubinho != null && s.preco) txt += " · Clubinho " + PP.reais(s.clubinho);
+        c.appendChild(el("span", "cartao__preco", txt));
+      }
+      label.appendChild(input); label.appendChild(c);
+      caixa.appendChild(label);
+    });
+
+    var fs = $("[data-extras]", form);
+    var marc = marcados("extras").concat(salvoExtras);
+    var legenda = fs.querySelector("legend");
+    $$("label.chip", fs).forEach(function (l) { fs.removeChild(l); });
+    PP.extras(pet.especie, pet.porte).forEach(function (e) {
+      var label = el("label", "chip");
+      var input = el("input");
+      input.type = "checkbox"; input.name = "extras"; input.value = e.nome;
+      input.checked = marc.indexOf(e.nome) > -1;
+      label.appendChild(input);
+      label.appendChild(el("span", null, e.nome + " (" + PP.textoPreco(e.preco, true) + ")"));
+      fs.appendChild(label);
+    });
+    if (legenda) fs.insertBefore(legenda, fs.firstChild);
+    salvoServico = null;
+    salvoExtras = [];
+  }
+
+  /* Valor estimado do pedido, como texto ("R$ 85" ou "a partir de R$ 75") */
+  function estimativa(d) {
+    var est = null;
+    if (!online && PP) {
+      var pet = petAtual();
+      est = PP.estimar(pet.especie, pet.porte, pet.pelo, d.servico, d.extras);
+    } else if (online && catalogo) {
+      var s = servicoPorId(d.servico), especie = especieAtual();
+      if (s) est = U.estimar(s, extrasPorIds(d.extras).filter(function (e) { return U.valeParaEspecie(e, especie); }),
+                             porteAtual(), semAcento(d.pelo));
+    }
+    if (!est) return "";
+    return (est.aPartirDe ? "a partir de " : "") + U.reais(est.valor);
   }
 
   function prepararOnline() {
@@ -111,6 +188,7 @@
       r[1].forEach(function (f) { abertos[f.dia_semana] = true; });
       desenharServicos();
       desenharExtras();
+      atualizarFicha(); // serviço e valor restaurados só aparecem depois que o catálogo chega
       if (passo === 3) carregarLivres();
     }).catch(function (e) {
       console.error(e);
@@ -133,7 +211,8 @@
     var p = porteAtual();
     caixa.innerHTML = "";
     caixa.appendChild(el("legend", "sr", "Serviço"));
-    var lista = catalogo.servicos.filter(function (s) { return s.portes[p]; });
+    var especie = especieAtual(), pelo = semAcento(valor("pelo"));
+    var lista = catalogo.servicos.filter(function (s) { return s.portes[p] && U.valeParaEspecie(s, especie); });
     if (!lista.length) {
       caixa.appendChild(el("p", "etapa__aviso", "Ainda não temos serviços para esse porte pelo site. Fale com a gente pelo WhatsApp."));
       return;
@@ -147,7 +226,11 @@
       var c = el("span", "cartao__corpo");
       c.appendChild(el("span", "cartao__nome", s.nome));
       if (s.descricao) c.appendChild(el("span", "cartao__desc", s.descricao));
-      c.appendChild(el("span", "cartao__preco", "Cerca de " + duracaoBonita(info.minutos) + (info.preco != null ? ", " + moeda.format(info.preco) : "")));
+      var pr = U.precoServico(s, p, pelo);
+      var txt = "Cerca de " + duracaoBonita(info.minutos) + " · " + U.textoPreco(pr);
+      if (pr && pr.aPartirDe && info.precos_pelo) txt += ", conforme o pelo";
+      if (s.clubinho != null && pr) txt += " · Clubinho " + U.reais(s.clubinho);
+      c.appendChild(el("span", "cartao__preco", txt));
       label.appendChild(input); label.appendChild(c);
       caixa.appendChild(label);
     });
@@ -162,16 +245,18 @@
     var legenda = fs.querySelector("legend");
     var marcadosAntes = marcados("extras").concat(salvoExtras);
     $$("label.chip", fs).forEach(function (l) { l.remove(); });
-    catalogo.extras.forEach(function (e) {
+    var especie = especieAtual(), p = porteAtual();
+    var validos = catalogo.extras.filter(function (e) { return U.valeParaEspecie(e, especie); });
+    validos.forEach(function (e) {
       var label = el("label", "chip");
       var input = el("input");
       input.type = "checkbox"; input.name = "extras"; input.value = e.id;
       input.checked = marcadosAntes.indexOf(String(e.id)) > -1;
       label.appendChild(input);
-      label.appendChild(el("span", null, e.nome + (e.preco != null ? " (+" + moeda.format(e.preco) + ")" : "")));
+      label.appendChild(el("span", null, e.nome + " (" + U.textoPreco(U.precoExtra(e, p), true) + ")"));
       fs.appendChild(label);
     });
-    fs.hidden = !catalogo.extras.length;
+    fs.hidden = !validos.length;
     if (legenda) fs.insertBefore(legenda, fs.firstChild);
     salvoExtras = [];
   }
@@ -421,7 +506,8 @@
     linhas.push("*Pet:* " + d.pet + " (" + perfil(d) + ")");
     if (d.raca) linhas.push("*Raça:* " + d.raca);
     linhas.push("*Serviço:* " + nomeServico(d));
-    if (d.extras.length) linhas.push("*Extras:* " + nomesExtras(d).join(", "));
+    if (d.extras.length) linhas.push("*Adicionais:* " + nomesExtras(d).join(", "));
+    if (estimativa(d)) linhas.push("*Valor estimado:* " + estimativa(d) + " (pela tabela do site)");
     linhas.push("*Preferência:* " + quando(d));
     if (observacoes(d)) linhas.push("*Observações:* " + observacoes(d));
     if (d.tutor) linhas.push("*Tutor(a):* " + d.tutor);
@@ -439,6 +525,7 @@
       servico: nomeServico(d),
       extras: ext.length ? capitalizar(ext.join(", ")) : "",
       quando: quando(d) ? capitalizar(quando(d)) : "",
+      valor: estimativa(d) ? capitalizar(estimativa(d)) : "",
     };
     $$("[data-f]", ficha).forEach(function (dd) {
       var v = valores[dd.dataset.f] || "";
@@ -560,7 +647,7 @@
     atualizarProgresso();
     trocar(de, para, frente);
 
-    if (online && n === 2) desenharServicos();
+    if (online && n === 2) { desenharServicos(); desenharExtras(); }
     if (online && n === 3) carregarLivres();
     if (n === 3 && !semMovimento) {
       var dias = $("[data-dias]");
@@ -603,7 +690,10 @@
     try { d = JSON.parse(sessionStorage.getItem(CHAVE) || "null"); } catch (e) { d = null; }
     if (!d || !!d.online !== online) return;
     ["pet", "raca", "tutor", "telefone", "obs"].forEach(function (k) { if (d[k] && form.elements[k]) form.elements[k].value = d[k]; });
-    var radios = online ? ["especie", "porte", "pelo"] : ["especie", "porte", "pelo", "servico", "dia", "periodo"];
+    var catalogoDaTabela = !online && !!PP;
+    var radios = online ? ["especie", "porte", "pelo"]
+      : catalogoDaTabela ? ["especie", "porte", "pelo", "dia", "periodo"]
+      : ["especie", "porte", "pelo", "servico", "dia", "periodo"];
     radios.forEach(function (k) {
       if (!d[k]) return;
       var x = $('input[name="' + k + '"][value="' + d[k] + '"]', form);
@@ -614,6 +704,13 @@
       // serviços e extras chegam do banco depois; dia e hora são escolhidos de novo
       salvoServico = d.servico || null;
       salvoExtras = d.extras || [];
+    } else if (catalogoDaTabela) {
+      // a lista de serviços depende do pet: desenha de novo com o que foi restaurado
+      salvoServico = d.servico || null;
+      salvoExtras = d.extras || [];
+      desenharCatalogo();
+      atualizarPeriodos();
+      if (d.periodo) { var p0 = $('input[name="periodo"][value="' + d.periodo + '"]', form); if (p0 && !p0.disabled) p0.checked = true; }
     } else {
       (d.extras || []).forEach(function (v) { var x = $('input[name="extras"][value="' + v + '"]', form); if (x) x.checked = true; });
       atualizarPeriodos();
@@ -675,6 +772,7 @@
   var erroEnvio = $("[data-erro-envio]");
   var MENSAGENS = {
     limite_cliente: "Esse telefone já tem 3 agendamentos marcados. Para marcar mais, fale com a gente.",
+    muitos_agendamentos: "Recebemos muitos agendamentos agora há pouco. Tente de novo daqui a pouco" + (temWhats ? " ou fale com a gente pelo WhatsApp." : "."),
     dados_invalidos: "Confira seu nome, o telefone com DDD e o nome do pet.",
     servico_indisponivel: "Esse serviço não está disponível para o porte escolhido. Volte e escolha outro.",
     rede: "Sem conexão. Confira a internet e tente de novo.",
@@ -743,6 +841,7 @@
   function aoMudar(ev) {
     var nome = ev.target.name;
     if (nome === "especie") atualizarPorte();
+    if (!online && (nome === "especie" || nome === "porte" || nome === "pelo")) desenharCatalogo();
     if (online && (nome === "especie" || nome === "porte" || nome === "servico" || nome === "extras")) {
       chaveLivres = null;
       var d0 = $("input[name=dia]:checked", form); if (d0) d0.checked = false;
@@ -802,7 +901,7 @@
       alcancado = 1;
       chaveLivres = null;
       atualizarPorte();
-      if (online) desenharServicos(); else atualizarPeriodos();
+      if (online) desenharServicos(); else { atualizarPeriodos(); desenharCatalogo(); }
       atualizarFicha();
       mostrar(1);
     });
@@ -810,8 +909,9 @@
 
   /* ---------- Início ---------- */
 
+  if (PP && PP.inclusos) { var inc = $("[data-inclusos]"); inc.textContent = PP.inclusos; inc.hidden = false; }
   if (online) prepararOnline();
-  else montarDias();
+  else { montarDias(); desenharCatalogo(); }
   var inicio = restaurar() || 1;
   atualizarPorte();
   atualizarPeriodos();

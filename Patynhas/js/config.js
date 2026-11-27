@@ -10,20 +10,20 @@ window.PATYNHAS = {
 
   // Só números, com 55 + DDD. Ex.: "5511987654321".
   // Enquanto estiver vazio, os botões de WhatsApp levam para a seção de contato.
-  whatsapp: "",
+  whatsapp: "5519990277322",
 
   // Como o telefone aparece escrito no site.
-  telefoneExibicao: "(00) 00000-0000",
+  telefoneExibicao: "(19) 99027-7322",
 
   // Usuário do Instagram, sem o @. Deixe "" para esconder.
   instagram: "patynhaspetmel",
 
   endereco: {
-    rua: "Rua Exemplo, 123",
-    bairro: "Bairro",
-    cidade: "Cidade",
-    uf: "UF",
-    cep: "00000-000",
+    rua: "Rua Leonardo da Vinci, 1148, sala 3",
+    bairro: "Jardim Bela Vista",
+    cidade: "Campinas",
+    uf: "SP",
+    cep: "", // quando souber, ex.: "13000-000" (ajuda o mapa e o Google)
   },
 
   /*
@@ -40,6 +40,95 @@ window.PATYNHAS = {
     chavePublica: "", // Project Settings > API > anon public
   },
 
+  /*
+    TABELA DE PREÇOS: aparece na página inicial (Serviços e valores) e no
+    agendamento, que calcula o valor estimado pelo porte e pela pelagem.
+    Mudou um preço? Troque o número aqui e pronto, o site inteiro se atualiza.
+
+    COM O BANCO (Supabase) CONFIGURADO, os preços passam a vir do painel
+    (Painel > Serviços) e os números daqui deixam de valer. Os textos
+    continuam vindo daqui: "inclusos", o Clubinho e a lista do que a tosa
+    higiênica inclui.
+
+    Campos opcionais em cada item:
+      detalhe:   texto pequeno embaixo do nome
+      para:      "cachorro" ou "gato" (sem isso, vale para os dois)
+      portes:    portes em que o preço vale; nos outros aparece "sob consulta"
+      clubinho:  preço para quem é do Clubinho
+      aPartirDe: true para mostrar "a partir de"
+  */
+  precos: {
+    inclusos: "Todos os banhos incluem limpeza de ouvidos, corte de unhas e higienização bucal com espuma específica.",
+
+    // Banho por porte (pequeno, médio, grande) e pelagem (curto, médio, longo)
+    banho: {
+      pequeno: { curto: 75, medio: 85, longo: 100 },
+      medio:   { curto: 95, medio: 115, longo: 130 },
+      grande:  { curto: 130, medio: 150, longo: 200 },
+    },
+
+    especiais: [
+      { nome: "Banho de gato", preco: 100, para: "gato" },
+      { nome: "Spitz Alemão + tosa higiênica", detalhe: "Banho especial para Spitz (Lulu da Pomerânia)", preco: 90, para: "cachorro", portes: ["pequeno"] },
+    ],
+
+    tosas: [
+      { nome: "Banho e tosa comercial", preco: 184, para: "cachorro" },
+      { nome: "Tosa na máquina", detalhe: "Porte pequeno", preco: 145, clubinho: 70, portes: ["pequeno"] },
+      { nome: "Tosa na tesoura", detalhe: "Acabamento feito à mão", preco: 170, clubinho: 70, portes: ["pequeno", "medio", "grande"] },
+      { nome: "Hand stripping", detalhe: "Remoção manual do pelo morto, para raças de pelo duro", preco: 250, para: "cachorro" },
+      { nome: "Trimming", detalhe: "Golden Retriever", preco: 420, para: "cachorro", portes: ["grande"] },
+    ],
+
+    // Acréscimos de tosa ao banho (preco pode ser um número ou um valor por porte)
+    acrescimosTosa: [
+      {
+        nome: "Tosa higiênica",
+        inclui: [
+          "Tosa na região da barriga, ânus, genitais e almofadinhas plantares",
+          "Aparo dos pelos entre os olhos e franjinha (quando solicitado)",
+          "Arredondamento da base das patinhas",
+          "Acabamento das pontas das orelhas de Yorkshire (quando o tutor preferir)",
+        ],
+        preco: { pequeno: 25, medio: 30, grande: 30 },
+        para: "cachorro",
+      },
+      { nome: "Harmonização facial", detalhe: "Aparar o chanel, arredondar a cabeça e o rostinho", preco: 15, para: "cachorro" },
+    ],
+
+    // Acréscimos ao valor do banho
+    adicionais: [
+      { nome: "Hidratação / cronograma", detalhe: "Manutenção ou recuperação da pelagem", preco: 30 },
+      { nome: "Cromoterapia no banho", preco: 10 },
+      { nome: "Desembolo de nós", detalhe: "Valor conforme o nível do emaranhado", preco: 20, aPartirDe: true },
+    ],
+
+    clubinho: {
+      /*
+        destaque: selinho no cartão (ex.: "Mais completo"). Deixe "" para não mostrar.
+        comparar: quanto o mesmo pacote sairia avulso, pela tabela acima
+          (banhos: quantos banhos; adicionais: todos estes; umDe: o mais barato destes).
+          O site mostra "No avulso, a partir de R$ ..." riscado. Apague para esconder.
+      */
+      planos: [
+        { nome: "Plano mensal", resumo: "Banho toda semana", destaque: "Mais completo",
+          inclui: ["4 banhos (1 por semana)", "1 tosa higiênica", "1 hidratação"], preco: 320, aPartirDe: true,
+          comparar: { banhos: 4, adicionais: ["Tosa higiênica", "Hidratação / cronograma"] } },
+        { nome: "Plano quinzenal", resumo: "Banho a cada 15 dias", destaque: "",
+          inclui: ["2 banhos (1 a cada 15 dias)", "1 tosa higiênica ou 1 hidratação"], preco: 150, aPartirDe: true,
+          comparar: { banhos: 2, umDe: ["Tosa higiênica", "Hidratação / cronograma"] } },
+      ],
+      regras: [
+        "Pagamento no primeiro banho ou até o dia 10 de cada mês. Após essa data, é cobrada multa de R$ 25,00.",
+        "Dia e horário fixos na semana.",
+        "As faltas devem ser comunicadas com, no mínimo, 24 horas de antecedência. Caso contrário, o banho é considerado realizado.",
+        "A retirada de nós é cobrada à parte.",
+        "Pacote de uso individual e intransferível.",
+        "Validade dos planos: 30 dias a partir do primeiro banho.",
+      ],
+    },
+  },
+
   // Mensagem que já vem escrita quando a pessoa toca em "Agendar pelo WhatsApp".
   mensagemPadrao: "Olá, Patynhas Pet Mel! Gostaria de agendar um horário para o meu pet.",
 
@@ -49,11 +138,12 @@ window.PATYNHAS = {
     Use o formato 24h: "08:00", "18:30".
   */
   horarios: [
-    { dia: 2, abre: "08:00", fecha: "18:00" },
-    { dia: 3, abre: "08:00", fecha: "18:00" },
-    { dia: 4, abre: "08:00", fecha: "18:00" },
-    { dia: 5, abre: "08:00", fecha: "18:00" },
-    { dia: 6, abre: "08:00", fecha: "14:00" },
+    { dia: 1, abre: "08:00", fecha: "17:00" },
+    { dia: 2, abre: "08:00", fecha: "17:00" },
+    { dia: 3, abre: "08:00", fecha: "17:00" },
+    { dia: 4, abre: "08:00", fecha: "17:00" },
+    { dia: 5, abre: "08:00", fecha: "17:00" },
+    { dia: 6, abre: "08:00", fecha: "13:00" },
   ],
 
   /*

@@ -107,6 +107,7 @@
     dados_invalidos: "Confira os campos: nome, telefone com DDD e nome do pet são obrigatórios.",
     servico_indisponivel: "Esse serviço não é oferecido para o porte escolhido.",
     limite_cliente: "Esse telefone já tem 3 agendamentos futuros.",
+    muitos_agendamentos: "Limite de agendamentos pelo site por hora atingido.",
     sem_permissao: "Sua sessão expirou. Entre de novo.",
     login_invalido: "E-mail ou senha incorretos.",
     telefone_repetido: "Já existe um cliente com esse telefone.",

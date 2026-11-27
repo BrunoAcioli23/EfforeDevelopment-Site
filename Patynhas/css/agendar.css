@@ -453,3 +453,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .horas__lista.is-entrando .chip { animation: subir-suave .4s ease both; animation-delay: calc(var(--i, 0) * 18ms); }
 }
+/* "Todos os banhos incluem...", embaixo dos adicionais */
+.etapa__inclusos { display: flex; gap: .5rem; align-items: flex-start; font-size: .9rem; color: var(--cacau-soft); }
+.etapa__inclusos::before { content: "\2665"; color: var(--rose-400); line-height: 1.5; }

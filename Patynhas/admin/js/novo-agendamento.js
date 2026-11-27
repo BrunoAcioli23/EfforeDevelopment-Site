@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   var P = window.Painel, h = P.h;
+  var U = window.PatynhasAPI.util;
 
   P.novoAgendamento = function (opcoes) {
     opcoes = opcoes || {};
@@ -57,13 +58,18 @@
     var especie = h("div", { class: "fichas" }, P.opcao("radio", "n-especie", "cachorro", "Cachorro", true), P.opcao("radio", "n-especie", "gato", "Gato"));
     var porte = h("div", { class: "fichas" }, ["pequeno", "medio", "grande"].map(function (k, i) { return P.opcao("radio", "n-porte", k, P.PORTES[k], i === 0); }));
     var campoPorte = h("fieldset", { class: "campo", style: "border:0;padding:0;margin:0" }, h("legend", { text: "Porte" }), porte);
+    var pelo = h("div", { class: "fichas" }, [["", "Não sei"], ["curto", "Curto"], ["medio", "Médio"], ["longo", "Longo"]]
+      .map(function (o, i) { return P.opcao("radio", "n-pelo", o[0], o[1], i === 0); }));
+    var campoPelo = h("fieldset", { class: "campo", style: "border:0;padding:0;margin:0" }, h("legend", { text: "Pelo" }), pelo);
 
     function valorRadio(nomeCampo) { var x = j.el.querySelector('input[name="' + nomeCampo + '"]:checked'); return x ? x.value : null; }
     function porteAtual() { return valorRadio("n-especie") === "gato" ? "gato" : valorRadio("n-porte"); }
+    function peloAtual() { return valorRadio("n-pelo") || null; }
     function usarPet(p) {
       petNome.value = p.nome;
       var e = j.el.querySelector('input[name="n-especie"][value="' + (p.especie || "cachorro") + '"]'); if (e) e.checked = true;
       if (p.porte && p.porte !== "gato") { var po = j.el.querySelector('input[name="n-porte"][value="' + p.porte + '"]'); if (po) po.checked = true; }
+      var pe = j.el.querySelector('input[name="n-pelo"][value="' + (p.pelo || "") + '"]'); if (pe) pe.checked = true;
       atualizarPorte();
     }
 
@@ -73,14 +79,19 @@
       return P.opcao("checkbox", "n-extra", e.id, e.nome + (e.minutos ? " (+" + e.minutos + " min)" : ""));
     }));
     function atualizarServicos() {
-      var p = porteAtual(), atual = servico.value;
+      var p = porteAtual(), atual = servico.value, especieSel = valorRadio("n-especie") || "cachorro";
       P.limpar(servico);
-      servicos.filter(function (s) { return s.portes[p]; }).forEach(function (s) {
-        servico.appendChild(h("option", { value: s.id, text: s.nome + " (" + P.duracao(s.portes[p].minutos) + (s.portes[p].preco != null ? ", " + P.moeda(s.portes[p].preco) : "") + ")" }));
+      servicos.filter(function (s) { return s.portes[p] && U.valeParaEspecie(s, especieSel); }).forEach(function (s) {
+        var pr = U.precoServico(s, p, peloAtual());
+        servico.appendChild(h("option", { value: s.id, text: s.nome + " (" + P.duracao(s.portes[p].minutos) + ", " + U.textoPreco(pr) + ")" }));
       });
       if (atual && servico.querySelector('option[value="' + atual + '"]')) servico.value = atual;
     }
-    function atualizarPorte() { campoPorte.hidden = valorRadio("n-especie") === "gato"; atualizarServicos(); buscarHorarios(); }
+    function atualizarPorte() {
+      var gato = valorRadio("n-especie") === "gato";
+      campoPorte.hidden = gato; campoPelo.hidden = gato;
+      atualizarServicos(); buscarHorarios();
+    }
 
     /* --- data e hora --- */
     var data = h("input", { type: "date", value: P.iso(opcoes.data && opcoes.data >= P.hoje() ? opcoes.data : P.hoje()) });
@@ -122,10 +133,10 @@
         h("div", { class: "secao-janela" }, h("h3", { text: "Pet" }),
           P.campo("Nome do pet", petNome),
           h("fieldset", { class: "campo", style: "border:0;padding:0;margin:0" }, h("legend", { text: "Espécie" }), especie),
-          campoPorte),
+          campoPorte, campoPelo),
         h("div", { class: "secao-janela" }, h("h3", { text: "Serviço" }),
           P.campo("Serviço", servico),
-          extras.length ? h("fieldset", { class: "campo", style: "border:0;padding:0;margin:0" }, h("legend", { text: "Extras" }), extrasEl) : null),
+          extras.length ? h("fieldset", { class: "campo", style: "border:0;padding:0;margin:0" }, h("legend", { text: "Adicionais" }), extrasEl) : null),
         h("div", { class: "secao-janela" }, h("h3", { text: "Quando" }),
           P.campo("Dia", data), horas, avisoHoras,
           P.campo("Encaixe em outro horário (fora da grade)", encaixe, "Use só se combinou um horário especial. Ele pode coincidir com outro atendimento.")),
@@ -139,6 +150,7 @@
       var n = ev.target.name;
       if (n === "n-especie") atualizarPorte();
       if (n === "n-porte" || n === "n-extra") { atualizarServicos(); buscarHorarios(); }
+      if (n === "n-pelo") atualizarServicos();
     });
     servico.addEventListener("change", buscarHorarios);
     data.addEventListener("change", buscarHorarios);
@@ -152,7 +164,7 @@
       salvar.disabled = true;
       P.api.agendar({
         nome: nome.value.trim(), telefone: tel.value,
-        pet: { nome: petNome.value.trim(), especie: valorRadio("n-especie"), porte: porteAtual() },
+        pet: { nome: petNome.value.trim(), especie: valorRadio("n-especie"), porte: porteAtual(), pelo: peloAtual() },
         servicoId: +servico.value,
         extras: P.$$('input[name="n-extra"]:checked', j.el).map(function (x) { return +x.value; }),
         inicio: data.value + " " + hora.slice(0, 5),

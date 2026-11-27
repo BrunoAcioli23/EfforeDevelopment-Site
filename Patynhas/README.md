@@ -7,6 +7,8 @@ Site do petshop, página de agendamento e painel da loja. Abra `index.html` no n
 | O quê | Arquivo |
 |---|---|
 | WhatsApp, Instagram, endereço, horários, fotos da galeria | `js/config.js` |
+| **Preços** (banho por porte e pelagem, tosas, adicionais) | Sem banco: `js/config.js`, em `precos`. **Com o banco configurado: Painel > Serviços** (aí os números do `config.js` deixam de valer). Aparecem na página inicial e no agendamento, que calcula o valor estimado |
+| Textos da tabela (o que o banho inclui, Clubinho e regras, o que a tosa higiênica inclui) | `js/config.js`, em `precos`, com ou sem banco |
 | Textos (serviços, passos, dúvidas) | `index.html` |
 | Cores e fontes | topo de `css/styles.css` (`:root`) |
 | Animações (bolhas, borboleta, fitas, trilha de patinhas) | `js/animacoes.js` e o fim de `css/styles.css` |
@@ -41,7 +43,7 @@ Enquanto o banco não estiver configurado, o painel abre em **modo demonstraçã
 Faça uma vez só, uns 15 minutos:
 
 1. Crie uma conta em <https://supabase.com> e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
-2. No projeto, abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**. Isso cria as tabelas, as regras de segurança e os serviços iniciais (com durações sugeridas, sem preço).
+2. No projeto, abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**. Isso cria as tabelas, as regras de segurança e os serviços iniciais, já com os preços da tabela da loja (as durações são estimativas).
 3. Em **Authentication > Users**, clique em **Add user > Create new user** e crie seu login (e-mail e senha) para o painel.
 4. Volte ao **SQL Editor** e rode, trocando pelo seu e-mail:
    ```sql
@@ -56,21 +58,30 @@ Faça uma vez só, uns 15 minutos:
      chavePublica: "eyJhbGciOi...",
    },
    ```
-7. Publique o site de novo. Pronto: entre no painel com seu e-mail e senha, confira os horários e coloque os preços em **Serviços**.
+7. Publique o site de novo. Pronto: entre no painel com seu e-mail e senha, confira os horários e, em **Serviços**, ajuste a **duração** de cada serviço (ela define quantos horários cabem no dia). A partir daqui, os preços se mudam no painel.
 
-Sobre segurança: a chave "anon public" foi feita para ficar no site. Quem visita só consegue ver serviços e horários livres e criar um agendamento num horário vago (no máximo 3 futuros por telefone). Clientes, telefones e agendamentos só aparecem para quem está na tabela `administradores`. **Nunca** coloque no site a chave `service_role`.
+Sobre segurança: a chave "anon public" foi feita para ficar no site. Quem visita só consegue ver serviços e horários livres e criar um agendamento num horário vago. Clientes, telefones e agendamentos só aparecem para quem está na tabela `administradores`. **Nunca** coloque no site a chave `service_role`.
+
+Proteções do agendamento pelo site:
+
+- no máximo 3 agendamentos futuros por telefone;
+- no máximo 15 agendamentos pelo site por hora, somando todo mundo (contra quem tenta lotar a agenda com números inventados). Dá para mudar em **Painel > Ajustes**; pelo painel não há limite;
+- quem agenda pelo site não consegue alterar os dados de um pet já cadastrado, mesmo sabendo o telefone do dono: o site só completa o que estiver em branco.
+
+**Atualizou o site e já tinha o banco configurado?** Rode o `supabase/schema.sql` de novo no SQL Editor. Ele não apaga nada: só acrescenta o que falta e atualiza as funções.
 
 O painel avisa na hora quando chega agendamento novo pelo site, enquanto estiver aberto.
 
 ## Para o futuro: loja
 
 O banco foi organizado para crescer. A loja (produtos, estoque e vendas, com pagamento por Pix ou cartão via Mercado Pago) entra como novas tabelas no mesmo Supabase e uma nova seção no painel, sem mexer no que já existe.
+
 ## Como publicar (grátis)
 
 Qualquer hospedagem de site estático serve. A mais simples:
 
 1. Entre em <https://app.netlify.com/drop>.
 2. Arraste a pasta `Patynhas` inteira para a página.
-3. Pronto: o site ganha um endereço. Dá para ligar um domínio próprio (ex.: `patynhaspetmel.com.br`, registrado no registro.br) depois.
+3. Pronto: o site ganha um endereço. O arquivo `_headers` vai junto e liga as proteções do navegador (bloqueia scripts de fora, impede que o site seja aberto dentro de outro site e esconde o painel do Google). Dá para ligar um domínio próprio (ex.: `patynhaspetmel.com.br`, registrado no registro.br) depois.
 
 Ao publicar com domínio próprio, troque `assets/logo.png` na tag `og:image` do `index.html` pelo endereço completo (ex.: `https://patynhaspetmel.com.br/assets/logo.png`) para a logo aparecer quando o link for compartilhado no WhatsApp.

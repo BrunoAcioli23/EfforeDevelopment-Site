@@ -33,19 +33,77 @@
   function erro(codigo, msg) { var e = new Error(msg || codigo); e.codigo = codigo; return e; }
   function soDigitos(s) { return String(s || "").replace(/\D/g, ""); }
 
-  var Util = { isoData: isoData, deIsoData: deIsoData, hhmm: hhmm, minutos: minutos, localParaDate: localParaDate, PORTES: PORTES };
+  /* ---------- preços (as mesmas regras do banco: preco_porte e preco_extra) ---------- */
+
+  var PELOS = ["curto", "medio", "longo"];
+  function numero(v) { return v == null || v === "" || isNaN(v) ? null : Number(v); }
+  /* Preço de um serviço num porte: { valor, aPartirDe } ou null (sob consulta).
+     Com preço por pelagem: o da pelagem; sem pelagem informada, o menor ("a partir de"). */
+  function precoServico(s, porte, pelo) {
+    var info = s && s.portes && s.portes[porte];
+    if (!info) return null;
+    var pp = info.precos_pelo || {};
+    var valores = PELOS.map(function (k) { return numero(pp[k]); }).filter(function (v) { return v != null; });
+    if (valores.length) {
+      if (pelo && numero(pp[pelo]) != null) return { valor: numero(pp[pelo]), aPartirDe: !!s.a_partir_de };
+      return { valor: Math.min.apply(null, valores), aPartirDe: true };
+    }
+    var v = numero(info.preco);
+    return v == null ? null : { valor: v, aPartirDe: !!s.a_partir_de };
+  }
+  /* Preço de um adicional num porte (tabela por porte, quando houver) */
+  function precoExtra(e, porte) {
+    var pp = e && e.precos_porte;
+    var v = pp && Object.keys(pp).length ? numero(pp[porte]) : numero(e && e.preco);
+    return v == null ? null : { valor: v, aPartirDe: !!e.a_partir_de };
+  }
+  function valeParaEspecie(item, especie) { return !item.para || item.para === especie; }
+  /* Valor previsto: serviço + adicionais. Sem preço no serviço, null. */
+  function estimar(s, extras, porte, pelo) {
+    var base = precoServico(s, porte, pelo);
+    if (!base) return null;
+    var total = { valor: base.valor, aPartirDe: base.aPartirDe };
+    (extras || []).forEach(function (e) {
+      var pe = precoExtra(e, porte);
+      if (!pe) { total.aPartirDe = true; return; }
+      total.valor += pe.valor;
+      total.aPartirDe = total.aPartirDe || pe.aPartirDe;
+    });
+    return total;
+  }
+  function reais(v) {
+    v = Number(v);
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL",
+      minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }).format(v);
+  }
+  /* "R$ 75", "a partir de R$ 75", "+ R$ 25" ou "Valor sob consulta" */
+  function textoPreco(p, mais) {
+    if (!p) return "Valor sob consulta";
+    if (p.aPartirDe) return "a partir de " + reais(p.valor);
+    return (mais ? "+ " : "") + reais(p.valor);
+  }
+
+  var Util = { isoData: isoData, deIsoData: deIsoData, hhmm: hhmm, minutos: minutos, localParaDate: localParaDate, PORTES: PORTES,
+               PELOS: PELOS, precoServico: precoServico, precoExtra: precoExtra, valeParaEspecie: valeParaEspecie,
+               estimar: estimar, reais: reais, textoPreco: textoPreco };
 
   /* =====================================================================
      SUPABASE
      ===================================================================== */
 
-  var CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js";
+  /* Versão fixa + hash de integridade: se o arquivo do CDN mudar (atualização
+     ou adulteração), o navegador se recusa a rodar. Para atualizar a versão,
+     troque os dois juntos (o hash sai em https://www.srihash.org). */
+  var CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js";
+  var CDN_SRI = "sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb";
 
   function carregarScript(src) {
     return new Promise(function (ok, falha) {
       if (window.supabase && window.supabase.createClient) return ok();
       var s = document.createElement("script");
       s.src = src;
+      s.integrity = CDN_SRI;
+      s.crossOrigin = "anonymous";
       s.onload = function () { ok(); };
       s.onerror = function () { falha(erro("rede", "Não foi possível carregar o Supabase")); };
       document.head.appendChild(s);
@@ -55,7 +113,7 @@
   function traduzir(e) {
     if (!e) return null;
     var m = (e.message || "") + " " + (e.details || "");
-    var codigos = ["horario_indisponivel", "dados_invalidos", "servico_indisponivel", "limite_cliente", "sem_permissao"];
+    var codigos = ["horario_indisponivel", "dados_invalidos", "servico_indisponivel", "limite_cliente", "muitos_agendamentos", "sem_permissao"];
     for (var i = 0; i < codigos.length; i++) if (m.indexOf(codigos[i]) > -1) return erro(codigos[i]);
     if (/Invalid login/i.test(m)) return erro("login_invalido");
     if (/duplicate key|clientes_telefone/i.test(m)) return erro("telefone_repetido");
@@ -67,9 +125,20 @@
   function montarServicos(lista) {
     return (lista || []).map(function (s) {
       var portes = {};
-      (s.servico_portes || []).forEach(function (p) { portes[p.porte] = { minutos: p.minutos, preco: p.preco == null ? null : +p.preco }; });
-      return { id: s.id, nome: s.nome, descricao: s.descricao || "", ordem: s.ordem, ativo: s.ativo, portes: portes };
+      (s.servico_portes || []).forEach(function (p) {
+        portes[p.porte] = { minutos: p.minutos, preco: p.preco == null ? null : +p.preco, precos_pelo: p.precos_pelo || null };
+      });
+      return { id: s.id, nome: s.nome, descricao: s.descricao || "", ordem: s.ordem, ativo: s.ativo, portes: portes,
+               categoria: s.categoria || "tosa", para: s.para || null, clubinho: s.clubinho == null ? null : +s.clubinho, a_partir_de: !!s.a_partir_de };
     }).sort(function (a, b) { return a.ordem - b.ordem || a.id - b.id; });
+  }
+
+  var CAMPOS_SERVICO = "id,nome,descricao,ordem,ativo,categoria,para,clubinho,a_partir_de,servico_portes(porte,minutos,preco,precos_pelo)";
+  var CAMPOS_EXTRA = "id,nome,detalhe,minutos,preco,precos_porte,para,grupo,a_partir_de,ordem,ativo";
+  function montarExtras(lista) {
+    return (lista || []).map(function (e) {
+      return Object.assign({}, e, { preco: e.preco == null ? null : +e.preco, grupo: e.grupo || "adicional" });
+    });
   }
 
   function apiSupabase(cfg) {
@@ -84,9 +153,9 @@
       /* ---- público ---- */
       servicosPublicos: function () {
         return Promise.all([
-          sb.from("servicos").select("id,nome,descricao,ordem,ativo,servico_portes(porte,minutos,preco)").eq("ativo", true),
-          sb.from("extras").select("id,nome,minutos,preco,ordem").eq("ativo", true).order("ordem"),
-        ]).then(function (r) { return { servicos: montarServicos(resp(r[0])), extras: resp(r[1]) }; });
+          sb.from("servicos").select(CAMPOS_SERVICO).eq("ativo", true),
+          sb.from("extras").select(CAMPOS_EXTRA).eq("ativo", true).order("ordem"),
+        ]).then(function (r) { return { servicos: montarServicos(resp(r[0])), extras: montarExtras(resp(r[1])) }; });
       },
       horariosSemana: function () {
         return sb.from("horarios_semana").select("dia_semana,abre,fecha").order("dia_semana").order("abre").then(resp)
@@ -148,25 +217,24 @@
       /* ---- serviços ---- */
       servicosTodos: function () {
         return Promise.all([
-          sb.from("servicos").select("id,nome,descricao,ordem,ativo,servico_portes(porte,minutos,preco)"),
-          sb.from("extras").select("*").order("ordem"),
-        ]).then(function (r) { return { servicos: montarServicos(resp(r[0])), extras: resp(r[1]) }; });
+          sb.from("servicos").select(CAMPOS_SERVICO),
+          sb.from("extras").select(CAMPOS_EXTRA).order("ordem"),
+        ]).then(function (r) { return { servicos: montarServicos(resp(r[0])), extras: montarExtras(resp(r[1])) }; });
       },
       salvarServico: function (s) {
-        var dados = { nome: s.nome, descricao: s.descricao || null, ordem: s.ordem || 0, ativo: s.ativo !== false };
-        var p = s.id ? sb.from("servicos").update(dados).eq("id", s.id).select().single()
-                     : sb.from("servicos").insert(dados).select().single();
-        return p.then(resp).then(function (salvo) {
-          var linhas = PORTES.filter(function (k) { return s.portes[k]; }).map(function (k) {
-            return { servico_id: salvo.id, porte: k, minutos: s.portes[k].minutos, preco: s.portes[k].preco };
-          });
-          return sb.from("servico_portes").delete().eq("servico_id", salvo.id).then(resp).then(function () {
-            return linhas.length ? sb.from("servico_portes").insert(linhas).then(resp) : null;
-          }).then(function () { return salvo; });
+        // uma operação só no banco: o serviço nunca fica sem portes se a conexão cair no meio
+        var portes = {};
+        PORTES.forEach(function (k) {
+          if (s.portes[k]) portes[k] = { minutos: s.portes[k].minutos, preco: s.portes[k].preco, precos_pelo: s.portes[k].precos_pelo || null };
         });
+        return sb.rpc("salvar_servico", { p_servico: {
+          id: s.id || null, nome: s.nome, descricao: s.descricao || null, ordem: s.ordem || 0, ativo: s.ativo !== false, portes: portes,
+          categoria: s.categoria || "tosa", para: s.para || null, clubinho: s.clubinho == null ? null : s.clubinho, a_partir_de: !!s.a_partir_de,
+        } }).then(resp);
       },
       salvarExtra: function (e) {
-        var dados = { nome: e.nome, minutos: e.minutos || 0, preco: e.preco, ordem: e.ordem || 0, ativo: e.ativo !== false };
+        var dados = { nome: e.nome, detalhe: e.detalhe || null, minutos: e.minutos || 0, preco: e.preco, precos_porte: e.precos_porte || null,
+                      para: e.para || null, grupo: e.grupo || "adicional", a_partir_de: !!e.a_partir_de, ordem: e.ordem || 0, ativo: e.ativo !== false };
         return (e.id ? sb.from("extras").update(dados).eq("id", e.id) : sb.from("extras").insert(dados)).select().single().then(resp);
       },
 
@@ -199,7 +267,7 @@
      DEMONSTRAÇÃO (dados de exemplo no navegador)
      ===================================================================== */
 
-  var CHAVE_DEMO = "patynhas-demo-v1";
+  var CHAVE_DEMO = "patynhas-demo-v2"; // v2: catálogo da tabela de preços da loja
 
   function semente() {
     var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -209,23 +277,34 @@
       { dia: 6, abre: "08:00", fecha: "14:00" },
     ]).map(function (h, i) { return { id: i + 1, dia_semana: h.dia, abre: h.abre, fecha: h.fecha }; });
 
+    // mesmo catálogo inicial do supabase/schema.sql (tabela de preços da loja)
+    function sv(id, nome, descricao, categoria, para, clubinho, portes) {
+      return { id: id, nome: nome, descricao: descricao || "", ordem: id, ativo: true, categoria: categoria, para: para,
+               clubinho: clubinho, a_partir_de: false, portes: portes };
+    }
     var servicos = [
-      { id: 1, nome: "Banho", descricao: "Shampoo e condicionador para o tipo de pelo, secagem e escovação.", ordem: 1, ativo: true,
-        portes: { pequeno: { minutos: 60, preco: 55 }, medio: { minutos: 90, preco: 70 }, grande: { minutos: 120, preco: 90 }, gato: { minutos: 90, preco: 80 } } },
-      { id: 2, nome: "Banho e tosa higiênica", descricao: "Banho completo e acerto da região íntima, da barriga e das patinhas.", ordem: 2, ativo: true,
-        portes: { pequeno: { minutos: 90, preco: 70 }, medio: { minutos: 120, preco: 85 }, grande: { minutos: 150, preco: 110 }, gato: { minutos: 120, preco: 95 } } },
-      { id: 3, nome: "Banho e tosa na máquina", descricao: "Pelo uniforme e fácil de cuidar, na altura que você preferir.", ordem: 3, ativo: true,
-        portes: { pequeno: { minutos: 120, preco: 90 }, medio: { minutos: 150, preco: 110 }, grande: { minutos: 180, preco: 140 } } },
-      { id: 4, nome: "Banho e tosa na tesoura", descricao: "Acabamento à mão, no padrão da raça ou mais natural.", ordem: 4, ativo: true,
-        portes: { pequeno: { minutos: 150, preco: 120 }, medio: { minutos: 180, preco: 150 }, grande: { minutos: 240, preco: 190 } } },
-      { id: 5, nome: "Hidratação", descricao: "Para pelos ressecados ou embaraçados, que voltam macios e com brilho.", ordem: 5, ativo: true,
-        portes: { pequeno: { minutos: 90, preco: 75 }, medio: { minutos: 120, preco: 95 }, grande: { minutos: 150, preco: 120 }, gato: { minutos: 120, preco: 100 } } },
+      sv(1, "Banho", "Shampoo e condicionador para o tipo de pelo, secagem e escovação.", "banho", "cachorro", null, {
+        pequeno: { minutos: 60, preco: null, precos_pelo: { curto: 75, medio: 85, longo: 100 } },
+        medio: { minutos: 90, preco: null, precos_pelo: { curto: 95, medio: 115, longo: 130 } },
+        grande: { minutos: 120, preco: null, precos_pelo: { curto: 130, medio: 150, longo: 200 } } }),
+      sv(2, "Banho de gato", "", "especial", "gato", null, { gato: { minutos: 90, preco: 100 } }),
+      sv(3, "Spitz Alemão + tosa higiênica", "Banho especial para Spitz (Lulu da Pomerânia)", "especial", "cachorro", null, { pequeno: { minutos: 90, preco: 90 } }),
+      sv(4, "Banho e tosa comercial", "", "tosa", "cachorro", null, {
+        pequeno: { minutos: 120, preco: 184 }, medio: { minutos: 150, preco: 184 }, grande: { minutos: 180, preco: 184 } }),
+      sv(5, "Tosa na máquina", "Porte pequeno", "tosa", null, 70, {
+        pequeno: { minutos: 120, preco: 145 }, medio: { minutos: 150, preco: null }, grande: { minutos: 180, preco: null }, gato: { minutos: 120, preco: null } }),
+      sv(6, "Tosa na tesoura", "Acabamento feito à mão", "tosa", null, 70, {
+        pequeno: { minutos: 150, preco: 170 }, medio: { minutos: 180, preco: 170 }, grande: { minutos: 240, preco: 170 }, gato: { minutos: 150, preco: null } }),
+      sv(7, "Hand stripping", "Remoção manual do pelo morto, para raças de pelo duro", "tosa", "cachorro", null, {
+        pequeno: { minutos: 150, preco: 250 }, medio: { minutos: 180, preco: 250 }, grande: { minutos: 210, preco: 250 } }),
+      sv(8, "Trimming", "Golden Retriever", "tosa", "cachorro", null, { grande: { minutos: 240, preco: 420 } }),
     ];
     var extras = [
-      { id: 1, nome: "Corte de unhas", minutos: 10, preco: 15, ordem: 1, ativo: true },
-      { id: 2, nome: "Limpeza de ouvidos", minutos: 10, preco: 15, ordem: 2, ativo: true },
-      { id: 3, nome: "Escovação de dentes", minutos: 10, preco: 20, ordem: 3, ativo: true },
-      { id: 4, nome: "Retirada de subpelo", minutos: 30, preco: 40, ordem: 4, ativo: true },
+      { id: 1, nome: "Tosa higiênica", detalhe: null, minutos: 20, preco: null, precos_porte: { pequeno: 25, medio: 30, grande: 30 }, para: "cachorro", grupo: "tosa", a_partir_de: false, ordem: 1, ativo: true },
+      { id: 2, nome: "Harmonização facial", detalhe: "Aparar o chanel, arredondar a cabeça e o rostinho", minutos: 15, preco: 15, precos_porte: null, para: "cachorro", grupo: "tosa", a_partir_de: false, ordem: 2, ativo: true },
+      { id: 3, nome: "Hidratação / cronograma", detalhe: "Manutenção ou recuperação da pelagem", minutos: 20, preco: 30, precos_porte: null, para: null, grupo: "adicional", a_partir_de: false, ordem: 3, ativo: true },
+      { id: 4, nome: "Cromoterapia no banho", detalhe: null, minutos: 10, preco: 10, precos_porte: null, para: null, grupo: "adicional", a_partir_de: false, ordem: 4, ativo: true },
+      { id: 5, nome: "Desembolo de nós", detalhe: "Valor conforme o nível do emaranhado", minutos: 20, preco: 20, precos_porte: null, para: null, grupo: "adicional", a_partir_de: true, ordem: 5, ativo: true },
     ];
     var gente = [
       ["Ana Souza", "11987654321", "Thor", "cachorro", "pequeno", "longo", "Yorkshire"],
@@ -260,21 +339,25 @@
       for (var k = 0; k < quantos && cursor < fecha - 60; k++) {
         var c = Math.floor(sorte() * clientes.length);
         var pet = pets[c];
-        var sv = servicos[Math.floor(sorte() * servicos.length)];
-        if (!sv.portes[pet.porte]) sv = servicos[0];
-        var dur = sv.portes[pet.porte].minutos;
-        var ext = sorte() < 0.35 ? [extras[0]] : [];
+        var possiveis = servicos.filter(function (x) { return x.portes[pet.porte] && valeParaEspecie(x, pet.especie); });
+        var serv = possiveis[Math.floor(sorte() * possiveis.length)];
+        // a maioria dos atendimentos é banho
+        if (sorte() < 0.55) serv = possiveis[0];
+        var dur = serv.portes[pet.porte].minutos;
+        var cabem = extras.filter(function (e) { return valeParaEspecie(e, pet.especie); });
+        var ext = sorte() < 0.35 ? [cabem[Math.floor(sorte() * cabem.length)]] : [];
         dur += ext.reduce(function (s, e) { return s + e.minutos; }, 0);
         if (cursor + dur > fecha) break;
         var ini = new Date(dia); ini.setHours(Math.floor(cursor / 60), cursor % 60, 0, 0);
         var fim = new Date(ini.getTime() + dur * 60000);
         var status = "confirmado";
         if (off < 0) { var x = sorte(); status = x < 0.08 ? "cancelado" : x < 0.12 ? "faltou" : "concluido"; }
-        var valor = sv.portes[pet.porte].preco + ext.reduce(function (s, e) { return s + e.preco; }, 0);
+        var est = estimar(serv, ext, pet.porte, pet.pelo);
+        var valor = est ? est.valor : null;
         agend.push({
           id: id, codigo: (100000 + id * 7919).toString(36).toUpperCase().slice(-6), cliente_id: pet.cliente_id, pet_id: pet.id,
-          servico_id: sv.id, servico_nome: sv.nome, porte: pet.porte,
-          extras: ext.map(function (e) { return { id: e.id, nome: e.nome, minutos: e.minutos, preco: e.preco }; }),
+          servico_id: serv.id, servico_nome: serv.nome, porte: pet.porte,
+          extras: ext.map(function (e) { var pe = precoExtra(e, pet.porte); return { id: e.id, nome: e.nome, minutos: e.minutos, preco: pe ? pe.valor : null }; }),
           inicio: ini.toISOString(), fim: fim.toISOString(), status: status, valor: valor,
           observacoes: null, origem: sorte() < 0.7 ? "site" : "painel", criado_em: new Date(ini.getTime() - 3 * 86400000).toISOString(),
         });
@@ -283,7 +366,8 @@
       }
     }
     return {
-      config: { id: 1, fuso: "America/Sao_Paulo", intervalo_min: 30, antecedencia_min: 120, dias_max: 30, capacidade: 1 },
+      base: isoData(hoje), // dia em que os exemplos foram gerados (para acompanhar a data de hoje)
+      config: { id: 1, fuso: "America/Sao_Paulo", intervalo_min: 30, antecedencia_min: 120, dias_max: 30, capacidade: 1, limite_site_hora: 15 },
       horarios: horarios, bloqueios: [], servicos: servicos, extras: extras,
       clientes: clientes, pets: pets, agendamentos: agend,
       seq: { horarios: horarios.length, bloqueios: 0, servicos: servicos.length, extras: extras.length, clientes: clientes.length, pets: pets.length, agendamentos: id },
@@ -294,7 +378,23 @@
     var dados;
     function carregar() {
       try { dados = JSON.parse(localStorage.getItem(CHAVE_DEMO) || "null"); } catch (e) { dados = null; }
-      if (!dados) { dados = semente(); gravar(); }
+      if (!dados || !dados.base) { dados = semente(); gravar(); }
+      else if (acompanharHoje()) gravar();
+    }
+    /* Os exemplos ficam guardados no navegador. Para a agenda não "envelhecer"
+       (tudo no passado depois de umas semanas), as datas andam junto com hoje,
+       em semanas inteiras para os dias da semana continuarem batendo. */
+    function acompanharHoje() {
+      var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+      var semanas = Math.floor(Math.round((hoje - deIsoData(dados.base)) / 86400000) / 7);
+      if (semanas < 1) return false;
+      function mover(s) { if (!s) return s; var d = new Date(s); d.setDate(d.getDate() + semanas * 7); return d.toISOString(); }
+      dados.agendamentos.forEach(function (a) { a.inicio = mover(a.inicio); a.fim = mover(a.fim); a.criado_em = mover(a.criado_em); });
+      dados.bloqueios.forEach(function (b) { b.inicio = mover(b.inicio); b.fim = mover(b.fim); });
+      dados.clientes.concat(dados.pets).forEach(function (x) { x.criado_em = mover(x.criado_em); });
+      var base = deIsoData(dados.base); base.setDate(base.getDate() + semanas * 7);
+      dados.base = isoData(base);
+      return true;
     }
     function gravar() { try { localStorage.setItem(CHAVE_DEMO, JSON.stringify(dados)); } catch (e) { /* sem armazenamento */ } }
     function prox(t) { dados.seq[t] = (dados.seq[t] || 0) + 1; return dados.seq[t]; }
@@ -377,7 +477,7 @@
         }
         if (o.forcar && !logado) return Promise.reject(erro("dados_invalidos"));
         var sv = dados.servicos.filter(function (s) { return s.id === o.servicoId && s.ativo; })[0];
-        if (!sv || !sv.portes[porte]) return Promise.reject(erro("servico_indisponivel"));
+        if (!sv || !sv.portes[porte] || !valeParaEspecie(sv, especie)) return Promise.reject(erro("servico_indisponivel"));
         var p = o.inicio.replace("T", " ").split(" ");
         if (!o.forcar && !livres({ servicoId: o.servicoId, porte: porte, extras: o.extras, de: p[0], ate: p[0], ignorarAntecedencia: logado })
               .some(function (h) { return h.hora === p[1].slice(0, 5); })) {
@@ -394,22 +494,26 @@
         if (!registro) {
           registro = { id: prox("pets"), cliente_id: cliente.id, nome: String(pet.nome).trim(), especie: especie, porte: porte, pelo: pet.pelo || null, raca: pet.raca || null, observacoes: null, criado_em: new Date().toISOString() };
           dados.pets.push(registro);
-        } else {
+        } else if (logado) {
           registro.especie = especie; registro.porte = porte;
           if (pet.pelo) registro.pelo = pet.pelo;
           if (pet.raca) registro.raca = pet.raca;
+        } else {
+          // como no banco: pelo site, só completa o que estiver em branco
+          registro.porte = registro.porte || porte;
+          registro.pelo = registro.pelo || pet.pelo || null;
+          registro.raca = registro.raca || pet.raca || null;
         }
-        var ext = dados.extras.filter(function (e) { return (o.extras || []).indexOf(e.id) > -1 && e.ativo; });
+        var ext = dados.extras.filter(function (e) { return (o.extras || []).indexOf(e.id) > -1 && e.ativo && valeParaEspecie(e, especie); });
         var dur = sv.portes[porte].minutos + ext.reduce(function (s, e) { return s + e.minutos; }, 0);
         var ini = localParaDate(o.inicio);
-        var precoBase = sv.portes[porte].preco;
-        var precoExt = ext.reduce(function (s, e) { return s + (e.preco || 0); }, 0);
+        var est = estimar(sv, ext, porte, pet.pelo || null);
         var novo = {
           id: prox("agendamentos"), codigo: Math.random().toString(36).slice(2, 8).toUpperCase(),
           cliente_id: cliente.id, pet_id: registro.id, servico_id: sv.id, servico_nome: sv.nome, porte: porte,
-          extras: ext.map(function (e) { return { id: e.id, nome: e.nome, minutos: e.minutos, preco: e.preco }; }),
+          extras: ext.map(function (e) { var pe = precoExtra(e, porte); return { id: e.id, nome: e.nome, minutos: e.minutos, preco: pe ? pe.valor : null }; }),
           inicio: ini.toISOString(), fim: new Date(ini.getTime() + dur * 60000).toISOString(),
-          status: "confirmado", valor: precoBase == null && !precoExt ? null : (precoBase || 0) + precoExt,
+          status: "confirmado", valor: est ? est.valor : null,
           observacoes: (o.observacoes || "").trim() || null, origem: logado ? "painel" : "site", criado_em: new Date().toISOString(),
         };
         dados.agendamentos.push(novo);
@@ -467,6 +571,7 @@
         var alvo = s.id ? dados.servicos.filter(function (x) { return x.id === s.id; })[0] : null;
         if (!alvo) { alvo = { id: prox("servicos") }; dados.servicos.push(alvo); }
         alvo.nome = s.nome; alvo.descricao = s.descricao || ""; alvo.ordem = s.ordem || 0; alvo.ativo = s.ativo !== false; alvo.portes = s.portes;
+        alvo.categoria = s.categoria || "tosa"; alvo.para = s.para || null; alvo.clubinho = s.clubinho == null ? null : s.clubinho; alvo.a_partir_de = !!s.a_partir_de;
         gravar();
         return espera(alvo);
       },
@@ -474,7 +579,8 @@
         if (!logado) return Promise.reject(erro("sem_permissao"));
         var alvo = e.id ? dados.extras.filter(function (x) { return x.id === e.id; })[0] : null;
         if (!alvo) { alvo = { id: prox("extras") }; dados.extras.push(alvo); }
-        Object.assign(alvo, { nome: e.nome, minutos: e.minutos || 0, preco: e.preco, ordem: e.ordem || 0, ativo: e.ativo !== false });
+        Object.assign(alvo, { nome: e.nome, detalhe: e.detalhe || null, minutos: e.minutos || 0, preco: e.preco, precos_porte: e.precos_porte || null,
+                              para: e.para || null, grupo: e.grupo || "adicional", a_partir_de: !!e.a_partir_de, ordem: e.ordem || 0, ativo: e.ativo !== false });
         gravar();
         return espera(alvo);
       },

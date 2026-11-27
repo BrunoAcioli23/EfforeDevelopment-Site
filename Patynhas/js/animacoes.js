@@ -70,7 +70,10 @@
   bloco("revelar", function () {
     var grupos = [
       [".secao__cabeca"],
-      [".cardapio li", true],
+      [".valores__abas"],
+      [".tabela-banho"],
+      [".clube-plano", true],
+      [".clube-vantagens li", true],
       ["#servicos .secao__inner > .btn"],
       [".form"],
       [".faq details", true],
