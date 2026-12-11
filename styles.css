@@ -2135,139 +2135,241 @@ section {
     margin-top: 0.75rem;
 }
 
-/* Vídeo do YouTube (catálogo) */
-.youtube-video-section {
+/* Vitrine: projetos recentes em movimento */
+.showcase {
+    padding: 4.5rem 0 4rem;
     background: var(--bg-alt);
-    padding: 6rem 0;
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
 }
 
-.youtube-wrapper,
-.video-wrapper {
-    max-width: 1100px;
-    margin: 0 auto;
+.showcase-head {
+    margin-bottom: 2rem;
 }
 
-.youtube-container {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: var(--surface-2);
+.showcase-head .section-title {
+    margin-bottom: 0;
+}
+
+.showcase-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: stretch;
+}
+
+.showcase-main,
+.showcase-phone {
+    background: var(--surface);
     border: 1px solid var(--border);
-    box-shadow: var(--shadow-md);
-    margin-bottom: 3rem;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
 }
 
-.youtube-container iframe {
+.showcase-main {
+    display: flex;
+    flex-direction: column;
+}
+
+.showcase-media {
+    aspect-ratio: 16 / 10;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+}
+
+.showcase-media video,
+.device video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+
+.showcase-caption {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem;
+    flex: 1;
+    padding: 1.35rem 1.75rem 1.5rem;
+}
+
+.showcase-caption h3,
+.showcase-phone h3 {
+    font-size: 1.3rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    margin: 0.2rem 0 0.3rem;
+}
+
+.showcase-caption p,
+.showcase-phone p {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+}
+
+.showcase-caption .portfolio-link {
+    margin-top: 0;
+    flex-shrink: 0;
+}
+
+.showcase-phones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+}
+
+.showcase-phone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 1.5rem 1.1rem 1.35rem;
+}
+
+.showcase-phone .portfolio-link {
+    margin-top: auto;
+    padding-top: 0.85rem;
+}
+
+/* Celular desenhado em CSS, na proporção da tela gravada (390 × 844) */
+.device {
+    width: min(100%, 200px);
+    aspect-ratio: 390 / 844;
+    margin-bottom: 1.1rem;
+    padding: 7px;
+    background: #0e1215;
+    border-radius: 30px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset, var(--shadow-md);
+}
+
+.device video {
+    border-radius: 23px;
+    background: #000;
+}
+
+/* Botão com cara de link (abre o vídeo do projeto) */
+button.portfolio-link {
+    padding: 0;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    font: inherit;
+    font-weight: 600;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.portfolio-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-top: 1.1rem;
+}
+
+.portfolio-actions .portfolio-link {
+    margin-top: 0;
+}
+
+/* Cards da grade: o print vira vídeo ao passar o mouse (no celular, no meio da tela) */
+.portfolio-image-full[data-motion] {
+    position: relative;
+}
+
+.portfolio-image-full .card-motion {
     position: absolute;
     inset: 0;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+}
+
+.portfolio-image-full.is-playing .card-motion {
+    opacity: 1;
+}
+
+/* Selo de "tem movimento" no canto do print */
+.portfolio-image-full[data-motion]::after {
+    content: '';
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: rgba(14, 18, 21, 0.62) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff'%3E%3Cpath d='M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z'/%3E%3C/svg%3E") 55% 50% / 0.85rem no-repeat;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+}
+
+.portfolio-image-full.is-playing::after {
+    opacity: 0;
+}
+
+/* Vídeo aberto por cima da página */
+.video-modal {
+    width: min(1100px, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    color: var(--inverse-text);
+    background: #0e1215;
+    border: 1px solid var(--inverse-border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+
+.video-modal::backdrop {
+    background: rgba(10, 13, 16, 0.82);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.video-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0.65rem 0.65rem 1.25rem;
+    border-bottom: 1px solid var(--inverse-border);
+}
+
+.video-modal-head h2 {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.video-modal-close {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--inverse-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.video-modal-close:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.video-modal-frame {
+    aspect-ratio: 16 / 9;
+    max-height: calc(100dvh - 6rem);
+    background: #000;
+}
+
+.video-modal-frame video,
+.video-modal-frame iframe {
+    display: block;
     width: 100%;
     height: 100%;
     border: 0;
-}
-
-.youtube-features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
-    gap: 1.5rem;
-}
-
-.youtube-feature {
-    display: flex;
-    align-items: flex-start;
-    gap: 1.25rem;
-    padding: 1.75rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-}
-
-.youtube-feature svg {
-    color: var(--accent);
-    flex-shrink: 0;
-    margin-top: 0.2rem;
-}
-
-.youtube-feature div {
-    flex: 1;
-}
-
-.youtube-feature h3 {
-    font-size: 1.15rem;
-    color: var(--text);
-    margin-bottom: 0.4rem;
-    font-weight: 650;
-}
-
-.youtube-feature p {
-    font-size: 0.95rem;
-    color: var(--text-muted);
-    line-height: 1.5;
-}
-
-/* Vídeo do e-commerce */
-.video-showcase {
-    background: var(--bg);
-    padding: 6rem 0;
-}
-
-.video-container {
-    position: relative;
-    width: 100%;
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-md);
-    background: #000;
-    margin-bottom: 3rem;
-}
-
-.video-container video {
-    width: 100%;
-    height: auto;
-    display: block;
-}
-
-.video-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-    gap: 1.5rem;
-}
-
-.video-stat {
-    display: flex;
-    align-items: flex-start;
-    gap: 1rem;
-    padding: 1.5rem;
-    background: var(--bg-alt);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-}
-
-.video-stat svg {
-    color: var(--accent);
-    flex-shrink: 0;
-    margin-top: 0.2rem;
-}
-
-.video-stat div {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.video-stat strong {
-    font-size: 1.1rem;
-    color: var(--text);
-    font-weight: 650;
-}
-
-.video-stat span {
-    font-size: 0.9rem;
-    color: var(--text-muted);
-    line-height: 1.4;
 }
 
 /* Showroom de modelos */
@@ -2461,6 +2563,12 @@ section {
 }
 
 /* Responsivo (portfolio.html) */
+@media (max-width: 968px) {
+    .showcase-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 @media (max-width: 768px) {
     .portfolio-hero {
         padding: calc(var(--nav-h) + 4rem) 0 4rem;
@@ -2470,20 +2578,23 @@ section {
         font-size: 1rem;
     }
 
-    .youtube-video-section,
-    .video-showcase,
     .portfolio-showroom {
         padding: 4rem 0;
     }
 
-    .youtube-features,
-    .video-stats-grid,
     .showroom-grid {
         gap: 1rem;
     }
 
-    .youtube-feature {
-        padding: 1.5rem;
+    .showcase {
+        padding: 3.5rem 0 3rem;
+    }
+
+    .showcase-caption {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1.25rem 1.25rem 1.35rem;
     }
 
     .showroom-preview {
@@ -2496,6 +2607,27 @@ section {
 }
 
 @media (max-width: 600px) {
+    .showcase-phones {
+        gap: 0.75rem;
+    }
+
+    .showcase-phone {
+        padding: 1.1rem 0.6rem 1.1rem;
+    }
+
+    .showcase-phone p {
+        font-size: 0.85rem;
+    }
+
+    .device {
+        border-radius: 24px;
+        padding: 5px;
+    }
+
+    .device video {
+        border-radius: 19px;
+    }
+
     /* No celular os filtros rolam de lado: a máscara indica que há mais à direita */
     .portfolio-filters {
         flex-wrap: nowrap;

@@ -357,3 +357,124 @@ if (phone) {
     goTo(0);
     play();
 }
+
+// Motion dos projetos (portfolio.html)
+// A vitrine toca sozinha enquanto está na tela; nos cards o print vira vídeo
+// ao passar o mouse ou, no celular, quando o card chega ao meio da tela.
+// Quem pediu "reduzir movimento" vê só as imagens.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+const playMotion = (video) => {
+    if (reduceMotion.matches) return;
+    // O arquivo só é baixado na primeira vez que o vídeo precisa tocar
+    if (video.dataset.motionSrc) {
+        video.src = video.dataset.motionSrc;
+        delete video.dataset.motionSrc;
+    }
+    const playing = video.play();
+    if (playing) playing.catch(() => {});
+};
+
+const showcaseVideos = document.querySelectorAll('.showcase video');
+
+if (showcaseVideos.length > 0) {
+    const showcaseObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => (entry.isIntersecting ? playMotion(entry.target) : entry.target.pause()));
+    }, { threshold: 0.35 });
+
+    showcaseVideos.forEach(video => showcaseObserver.observe(video));
+}
+
+const motionBoxes = document.querySelectorAll('.portfolio-image-full[data-motion]');
+
+if (motionBoxes.length > 0) {
+    motionBoxes.forEach(box => {
+        const video = document.createElement('video');
+        video.className = 'card-motion';
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = 'none';
+        video.setAttribute('aria-hidden', 'true');
+        video.dataset.motionSrc = box.dataset.motion;
+        // Só some o print quando o vídeo de fato começou, para não piscar vazio
+        video.addEventListener('playing', () => box.classList.add('is-playing'));
+        box.appendChild(video);
+    });
+
+    const start = box => playMotion(box.querySelector('.card-motion'));
+    const stop = box => {
+        box.classList.remove('is-playing');
+        box.querySelector('.card-motion').pause();
+    };
+
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        motionBoxes.forEach(box => {
+            const card = box.closest('.portfolio-item-full') || box;
+            card.addEventListener('mouseenter', () => start(box));
+            card.addEventListener('mouseleave', () => stop(box));
+            card.addEventListener('focusin', () => start(box));
+            card.addEventListener('focusout', event => {
+                if (!card.contains(event.relatedTarget)) stop(box);
+            });
+        });
+    } else {
+        // Faixa no meio da tela: só o card que está ali toca
+        const centerObserver = new IntersectionObserver(entries => {
+            entries.forEach(entry => (entry.isIntersecting ? start(entry.target) : stop(entry.target)));
+        }, { rootMargin: '-35% 0px -35% 0px' });
+
+        motionBoxes.forEach(box => centerObserver.observe(box));
+    }
+}
+
+// Vídeo do projeto aberto por cima da página (botões com data-video ou data-youtube)
+const videoModal = document.getElementById('videoModal');
+
+if (videoModal) {
+    const frame = videoModal.querySelector('.video-modal-frame');
+    const title = videoModal.querySelector('#videoModalTitle');
+
+    const openVideo = (trigger) => {
+        title.textContent = trigger.dataset.videoTitle || 'Vídeo do projeto';
+        frame.replaceChildren();
+
+        if (trigger.dataset.youtube) {
+            const iframe = document.createElement('iframe');
+            iframe.src = `https://www.youtube-nocookie.com/embed/${trigger.dataset.youtube}?autoplay=1&rel=0`;
+            iframe.title = title.textContent;
+            iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+            iframe.allowFullscreen = true;
+            frame.appendChild(iframe);
+        } else {
+            const video = document.createElement('video');
+            video.src = trigger.dataset.video;
+            if (trigger.dataset.videoPoster) video.poster = trigger.dataset.videoPoster;
+            video.controls = true;
+            video.playsInline = true;
+            video.autoplay = true;
+            frame.appendChild(video);
+        }
+
+        videoModal.showModal();
+    };
+
+    document.querySelectorAll('[data-video], [data-youtube]').forEach(trigger => {
+        trigger.addEventListener('click', () => openVideo(trigger));
+    });
+
+    videoModal.querySelector('.video-modal-close').addEventListener('click', () => videoModal.close());
+
+    // Clique fora do vídeo (no fundo escurecido) fecha
+    videoModal.addEventListener('click', event => {
+        if (event.target === videoModal) videoModal.close();
+    });
+
+    // Fechar para o vídeo e libera o player
+    videoModal.addEventListener('close', () => frame.replaceChildren());
+
+    // Links antigos para as seções de vídeo abrem o vídeo direto
+    const legacy = { '#case-hitcut': '[data-video]', '#case-catalogo': '[data-youtube]' };
+    const legacyTrigger = legacy[window.location.hash] && document.querySelector(legacy[window.location.hash]);
+    if (legacyTrigger) openVideo(legacyTrigger);
+}
