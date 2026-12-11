@@ -2152,9 +2152,7 @@ section {
 
 .showcase-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
     gap: 1.5rem;
-    align-items: stretch;
 }
 
 .showcase-main,
@@ -2165,15 +2163,20 @@ section {
     box-shadow: var(--shadow-sm);
 }
 
+/* Faixa larga: vídeo à esquerda, texto à direita; a barra da janela ocupa as duas colunas */
 .showcase-main {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+}
+
+.showcase-main::before {
+    grid-column: 1 / -1;
 }
 
 .showcase-media {
     aspect-ratio: 16 / 10;
     background: var(--surface-2);
-    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
     overflow: hidden;
 }
 
@@ -2188,32 +2191,33 @@ section {
 
 .showcase-caption {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1.5rem;
-    flex: 1;
-    padding: 1.35rem 1.75rem 1.5rem;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 2rem 2.25rem;
 }
 
-.showcase-caption h3,
+.showcase-main h3,
 .showcase-phone h3 {
-    font-size: 1.3rem;
+    font-size: 1.5rem;
     font-weight: 650;
-    letter-spacing: -0.01em;
-    margin: 0.2rem 0 0.3rem;
+    letter-spacing: -0.015em;
+    margin: 0.25rem 0 0.6rem;
 }
 
-.showcase-caption p,
+.showcase-main p,
 .showcase-phone p {
     color: var(--text-muted);
-    font-size: 0.95rem;
+    font-size: 1rem;
+    line-height: 1.6;
 }
 
-.showcase-caption .portfolio-link {
-    margin-top: 0;
-    flex-shrink: 0;
+.showcase-main .portfolio-link,
+.showcase-phone .portfolio-link {
+    margin-top: 1.25rem;
 }
 
+/* Dois cards lado a lado: celular de um lado, texto do outro */
 .showcase-phones {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2221,31 +2225,25 @@ section {
 }
 
 .showcase-phone {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    text-align: center;
-    padding: 1.5rem 1.1rem 1.35rem;
-}
-
-.showcase-phone .portfolio-link {
-    margin-top: auto;
-    padding-top: 0.85rem;
+    gap: 2rem;
+    padding: 2rem;
 }
 
 /* Celular desenhado em CSS, na proporção da tela gravada (390 × 844) */
 .device {
-    width: min(100%, 200px);
+    width: 210px;
     aspect-ratio: 390 / 844;
-    margin-bottom: 1.1rem;
-    padding: 7px;
+    padding: 8px;
     background: #0e1215;
-    border-radius: 30px;
+    border-radius: 34px;
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06) inset, var(--shadow-md);
 }
 
 .device video {
-    border-radius: 23px;
+    border-radius: 26px;
     background: #000;
 }
 
@@ -2563,9 +2561,39 @@ button.portfolio-link {
 }
 
 /* Responsivo (portfolio.html) */
+@media (max-width: 1100px) {
+    .showcase-phone {
+        gap: 1.5rem;
+        padding: 1.5rem;
+    }
+
+    .device {
+        width: 170px;
+        border-radius: 28px;
+        padding: 6px;
+    }
+
+    .device video {
+        border-radius: 22px;
+    }
+}
+
 @media (max-width: 968px) {
-    .showcase-grid {
+    .showcase-main {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .showcase-media {
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .showcase-phones {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .device {
+        width: 190px;
     }
 }
 
@@ -2591,10 +2619,7 @@ button.portfolio-link {
     }
 
     .showcase-caption {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.75rem;
-        padding: 1.25rem 1.25rem 1.35rem;
+        padding: 1.5rem 1.25rem;
     }
 
     .showroom-preview {
@@ -2607,25 +2632,29 @@ button.portfolio-link {
 }
 
 @media (max-width: 600px) {
-    .showcase-phones {
-        gap: 0.75rem;
+    .showcase-phone {
+        gap: 1.1rem;
+        padding: 1.1rem;
     }
 
-    .showcase-phone {
-        padding: 1.1rem 0.6rem 1.1rem;
+    .showcase-main h3,
+    .showcase-phone h3 {
+        font-size: 1.25rem;
     }
 
     .showcase-phone p {
-        font-size: 0.85rem;
+        font-size: 0.9rem;
+        line-height: 1.5;
     }
 
     .device {
-        border-radius: 24px;
+        width: 128px;
+        border-radius: 22px;
         padding: 5px;
     }
 
     .device video {
-        border-radius: 19px;
+        border-radius: 17px;
     }
 
     /* No celular os filtros rolam de lado: a máscara indica que há mais à direita */
