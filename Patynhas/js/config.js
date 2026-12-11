@@ -36,8 +36,8 @@ window.PATYNHAS = {
     pelas regras de segurança do arquivo supabase/schema.sql.
   */
   supabase: {
-    url: "",          // ex.: "https://abcdefgh.supabase.co"
-    chavePublica: "", // Project Settings > API > anon public
+    url: "https://zozuiwvknrduexpavtvn.supabase.co",
+    chavePublica: "sb_publishable_Fu6DJhhmyntkj0n-pCeCgg_Xmf2a8Ya", // Publishable key (pode ficar no site)
   },
 
   /*
@@ -105,18 +105,33 @@ window.PATYNHAS = {
 
     clubinho: {
       /*
-        destaque: selinho no cartão (ex.: "Mais completo"). Deixe "" para não mostrar.
+        destaque: selinho no cartão (ex.: "Mais escolhido"). Deixe "" para não mostrar.
+        porPorte: preço de cada porte (pelo curto). Sem isso, aparece só o "a partir de".
         comparar: quanto o mesmo pacote sairia avulso, pela tabela acima
           (banhos: quantos banhos; adicionais: todos estes; umDe: o mais barato destes).
           O site mostra "No avulso, a partir de R$ ..." riscado. Apague para esconder.
       */
+      // Faixa em destaque acima dos planos. Deixe "" para esconder.
+      promocao: "Inauguração: cromoterapia grátis nos banhos dos planos fechados no dia da inauguração",
+      // Último dia em que a faixa aparece (ano-mês-dia). No dia seguinte ela some sozinha.
+      promocaoAte: "2026-12-12",
+      // Observação embaixo dos planos.
+      nota: "Valores para pelo curto. Pelo médio ou longo: consulte o valor no WhatsApp.",
       planos: [
-        { nome: "Plano mensal", resumo: "Banho toda semana", destaque: "Mais completo",
-          inclui: ["4 banhos (1 por semana)", "1 tosa higiênica", "1 hidratação"], preco: 320, aPartirDe: true,
-          comparar: { banhos: 4, adicionais: ["Tosa higiênica", "Hidratação / cronograma"] } },
-        { nome: "Plano quinzenal", resumo: "Banho a cada 15 dias", destaque: "",
+        { nome: "Quinzenal", resumo: "Banho a cada 15 dias", destaque: "",
           inclui: ["2 banhos (1 a cada 15 dias)", "1 tosa higiênica ou 1 hidratação"], preco: 150, aPartirDe: true,
           comparar: { banhos: 2, umDe: ["Tosa higiênica", "Hidratação / cronograma"] } },
+        { nome: "Quinzenal Plus", resumo: "Banho a cada 15 dias", destaque: "",
+          inclui: ["2 banhos (1 a cada 15 dias)", "1 tosa higiênica", "1 hidratação"], preco: 185, aPartirDe: true,
+          porPorte: { pequeno: 185, medio: 225, grande: 290 },
+          comparar: { banhos: 2, adicionais: ["Tosa higiênica", "Hidratação / cronograma"] } },
+        { nome: "Essencial", resumo: "Banho a cada 10 dias", destaque: "Mais escolhido",
+          inclui: ["3 banhos (1 a cada 10 dias)", "1 tosa higiênica"], preco: 230, aPartirDe: true,
+          porPorte: { pequeno: 230, medio: 285, grande: 380 },
+          comparar: { banhos: 3, adicionais: ["Tosa higiênica"] } },
+        { nome: "Mensal", resumo: "Banho toda semana", destaque: "",
+          inclui: ["4 banhos (1 por semana)", "1 tosa higiênica", "1 hidratação"], preco: 320, aPartirDe: true,
+          comparar: { banhos: 4, adicionais: ["Tosa higiênica", "Hidratação / cronograma"] } },
       ],
       regras: [
         "Pagamento no primeiro banho ou até o dia 10 de cada mês. Após essa data, é cobrada multa de R$ 25,00.",

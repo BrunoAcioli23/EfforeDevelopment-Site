@@ -4,19 +4,19 @@ Site do petshop, página de agendamento e painel da loja. Abra `index.html` no n
 
 ## Onde editar
 
-| O quê | Arquivo |
-|---|---|
-| WhatsApp, Instagram, endereço, horários, fotos da galeria | `js/config.js` |
-| **Preços** (banho por porte e pelagem, tosas, adicionais) | Sem banco: `js/config.js`, em `precos`. **Com o banco configurado: Painel > Serviços** (aí os números do `config.js` deixam de valer). Aparecem na página inicial e no agendamento, que calcula o valor estimado |
-| Textos da tabela (o que o banho inclui, Clubinho e regras, o que a tosa higiênica inclui) | `js/config.js`, em `precos`, com ou sem banco |
-| Textos (serviços, passos, dúvidas) | `index.html` |
-| Cores e fontes | topo de `css/styles.css` (`:root`) |
-| Animações (bolhas, borboleta, fitas, trilha de patinhas) | `js/animacoes.js` e o fim de `css/styles.css` |
+| O quê                                                                                     | Arquivo                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WhatsApp, Instagram, endereço, horários, fotos da galeria                                | `js/config.js`                                                                                                                                                                                                                 |
+| **Preços** (banho por porte e pelagem, tosas, adicionais)                           | Sem banco: `js/config.js`, em `precos`. **Com o banco configurado: Painel > Serviços** (aí os números do `config.js` deixam de valer). Aparecem na página inicial e no agendamento, que calcula o valor estimado |
+| Textos da tabela (o que o banho inclui, Clubinho e regras, o que a tosa higiênica inclui) | `js/config.js`, em `precos`, com ou sem banco                                                                                                                                                                                |
+| Textos (serviços, passos, dúvidas)                                                       | `index.html`                                                                                                                                                                                                                   |
+| Cores e fontes                                                                             | topo de `css/styles.css` (`:root`)                                                                                                                                                                                           |
+| Animações (bolhas, borboleta, fitas, trilha de patinhas)                                 | `js/animacoes.js` e o fim de `css/styles.css`                                                                                                                                                                                |
 
 Quem ativa "reduzir movimento" no celular ou no computador vê o site completo, sem animações.
 
 - **Galeria (pets atendidos):** coloque as fotos em `assets/galeria/` e liste em `galeria` no `config.js`. Aceita foto simples ou par de **antes e depois** (ao ampliar, dá para arrastar e comparar). Fotos em pé ficam melhores.
-- **Nosso espaço (interior):** coloque as fotos em `assets/espaco/` e liste em `espaco` no `config.js`. A primeira aparece grande, em destaque.
+- **Nosso espaço (interior):** a seção está **escondida** (comentada no `index.html`) até termos fotos. Para mostrar: coloque as fotos em `assets/espaco/`, liste em `espaco` no `config.js` e apague as duas linhas de comentário em volta da seção no `index.html`. A primeira foto aparece grande, em destaque.
 - Enquanto as listas estiverem vazias, o site mostra molduras de exemplo. Antes de publicar, coloque as fotos de verdade.
 - **Tamanho das fotos:** foto de celular costuma ter 3 a 8 MB e deixa o site lento. Reduza para uns 1200 px no lado maior antes de colocar (dá para fazer em sites como squoosh.app). Se o nome do arquivo estiver errado, o console do navegador avisa qual foto não foi encontrada.
 - **Mapa:** aparece sozinho quando o endereço em `config.js` deixa de ser o de exemplo.
@@ -42,7 +42,7 @@ Enquanto o banco não estiver configurado, o painel abre em **modo demonstraçã
 
 Faça uma vez só, uns 15 minutos:
 
-1. Crie uma conta em <https://supabase.com> e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
+1. Crie uma conta em [https://supabase.com](https://supabase.com) e clique em **New project**. Escolha a região **South America (São Paulo)** e guarde a senha do banco.
 2. No projeto, abra **SQL Editor**, cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**. Isso cria as tabelas, as regras de segurança e os serviços iniciais, já com os preços da tabela da loja (as durações são estimativas).
 3. Em **Authentication > Users**, clique em **Add user > Create new user** e crie seu login (e-mail e senha) para o painel.
 4. Volte ao **SQL Editor** e rode, trocando pelo seu e-mail:
@@ -51,6 +51,7 @@ Faça uma vez só, uns 15 minutos:
    select id from auth.users where email = 'seu-email@exemplo.com';
    ```
 5. Em **Authentication > Sign In / Providers**, desligue **Allow new users to sign up**. Assim ninguém mais consegue criar conta.
+   Em **Authentication > URL Configuration**, coloque em **Site URL** o endereço `https://patynhaspetmel.com.br`.
 6. Em **Project Settings > API**, copie a **Project URL** e a chave **anon public** e cole em `js/config.js`:
    ```js
    supabase: {
@@ -76,12 +77,33 @@ O painel avisa na hora quando chega agendamento novo pelo site, enquanto estiver
 
 O banco foi organizado para crescer. A loja (produtos, estoque e vendas, com pagamento por Pix ou cartão via Mercado Pago) entra como novas tabelas no mesmo Supabase e uma nova seção no painel, sem mexer no que já existe.
 
-## Como publicar (grátis)
+## Como publicar (Cloudflare Pages, grátis)
 
-Qualquer hospedagem de site estático serve. A mais simples:
+O site fica em `https://patynhaspetmel.com.br`. A Cloudflare Pages publica direto do GitHub: a cada `git push`, o site se atualiza sozinho em um ou dois minutos.
 
-1. Entre em <https://app.netlify.com/drop>.
-2. Arraste a pasta `Patynhas` inteira para a página.
-3. Pronto: o site ganha um endereço. O arquivo `_headers` vai junto e liga as proteções do navegador (bloqueia scripts de fora, impede que o site seja aberto dentro de outro site e esconde o painel do Google). Dá para ligar um domínio próprio (ex.: `patynhaspetmel.com.br`, registrado no registro.br) depois.
+**Primeira vez:**
 
-Ao publicar com domínio próprio, troque `assets/logo.png` na tag `og:image` do `index.html` pelo endereço completo (ex.: `https://patynhaspetmel.com.br/assets/logo.png`) para a logo aparecer quando o link for compartilhado no WhatsApp.
+1. Crie uma conta em [https://dash.cloudflare.com](https://dash.cloudflare.com) (plano Free).
+2. Vá em **Workers & Pages > Create > Pages > Connect to Git**, autorize o GitHub e escolha o repositório `EfforeDevelopment-Site`.
+3. Na configuração:
+   - **Production branch:** `main`
+   - **Framework preset:** `None`
+   - **Build command:** deixe vazio
+   - **Build output directory:** `/`
+   - **Root directory (advanced):** `Patynhas`
+4. **Save and Deploy.** O site ganha um endereço provisório `algo.pages.dev`. Confira se tudo abre.
+5. Opcional: em **Settings > Builds > Build watch paths**, coloque `Patynhas/*` em "Include". Assim, mudanças no resto do repositório não republicam o petshop.
+
+**Ligar o domínio `patynhaspetmel.com.br`:**
+
+1. Registre o domínio no [https://registro.br](https://registro.br) (se ainda não registrou).
+2. Na Cloudflare, **Add a domain**, digite `patynhaspetmel.com.br` e escolha o plano Free. Ela mostra dois *nameservers* (ex.: `xxx.ns.cloudflare.com`).
+3. No registro.br, em **DNS > Alterar servidores DNS**, troque pelos dois da Cloudflare. Pode levar de alguns minutos a algumas horas.
+4. No projeto do Pages, **Custom domains > Set up a custom domain**: adicione `patynhaspetmel.com.br` e depois `www.patynhaspetmel.com.br`.
+5. Para quem digitar `www` cair no endereço sem `www`: em **Rules > Redirect Rules**, use o modelo "Redirect from WWW to root".
+
+O arquivo `_headers` vai junto e liga as proteções do navegador: bloqueia scripts de fora, impede que o site seja aberto dentro de outro site e esconde o painel do Google. **Não ligue o "Web Analytics" automático da Cloudflare:** ele injeta um script de fora que essas proteções bloqueiam. Se quiser estatísticas, libere `https://static.cloudflareinsights.com` no `script-src` e `https://cloudflareinsights.com` no `connect-src` do `_headers`.
+
+As tags de compartilhamento (`og:image`, `og:url`, `canonical`), o `robots.txt` e o `sitemap.xml` já usam `https://patynhaspetmel.com.br`. Se o domínio mudar, troque nesses lugares.
+
+**Depois de publicado:** cadastre o site no Google Search Console (envie o `sitemap.xml`) e no perfil da loja no Google (Google Meu Negócio).

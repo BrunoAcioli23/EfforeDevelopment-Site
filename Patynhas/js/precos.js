@@ -308,6 +308,16 @@
     if (!cl || !cl.planos || !cl.planos.length) { if (secao) secao.hidden = true; return; }
     alvo.textContent = "";
 
+    // faixa da promoção (ex.: inauguração); some no dia seguinte a promocaoAte
+    var hoje = new Date();
+    var hojeTexto = hoje.getFullYear() + "-" + String(hoje.getMonth() + 1).padStart(2, "0") + "-" + String(hoje.getDate()).padStart(2, "0");
+    if (cl.promocao && (!cl.promocaoAte || hojeTexto <= cl.promocaoAte)) {
+      var promo = el("p", "clube-promo");
+      promo.appendChild(icone("i-heart"));
+      promo.appendChild(el("span", null, cl.promocao));
+      alvo.appendChild(promo);
+    }
+
     // os planos
     var grade = el("div", "clube-planos");
     cl.planos.forEach(function (p) {
@@ -324,6 +334,17 @@
       valor.appendChild(el("strong", null, reais(p.preco)));
       valor.appendChild(el("span", null, "por mês"));
       preco.appendChild(valor);
+      if (p.porPorte) {
+        var portes = el("dl", "clube-plano__portes");
+        PORTES.forEach(function (k) {
+          if (p.porPorte[k] == null) return;
+          var d = el("div");
+          d.appendChild(el("dt", null, NOME_PORTE[k]));
+          d.appendChild(el("dd", null, reais(p.porPorte[k])));
+          portes.appendChild(d);
+        });
+        preco.appendChild(portes);
+      }
       var av = avulso(T, p.comparar);
       if (av != null && av > p.preco) {
         var a = el("p", "clube-plano__avulso");
@@ -335,6 +356,7 @@
       grade.appendChild(c);
     });
     alvo.appendChild(grade);
+    if (cl.nota) alvo.appendChild(el("p", "clube-nota", cl.nota));
 
     // as vantagens
     var vant = el("ul", "clube-vantagens");

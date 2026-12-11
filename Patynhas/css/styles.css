@@ -785,6 +785,31 @@ a:hover { color: var(--rose-800); }
 .clube-plano__valor span { color: var(--cacau-soft); font-weight: 500; }
 .clube-plano__avulso { margin-top: .25rem; font-size: .92rem; color: var(--cacau-soft); }
 .clube-plano__avulso s { text-decoration-color: var(--rose-500); text-decoration-thickness: 2px; }
+/* preço de cada porte, embaixo do "a partir de" */
+.clube-plano__portes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: .7rem 0 .2rem; }
+.clube-plano__portes > div { padding: .45rem .3rem; border-radius: 12px; background: #FCF3E3; text-align: center; }
+.clube-plano__portes dt { font-size: .75rem; font-weight: 600; letter-spacing: .04em; color: var(--mel-700); }
+.clube-plano__portes dd { margin: 0; font-weight: 700; font-size: 1.05rem; color: var(--rose-800); font-variant-numeric: tabular-nums; }
+
+/* faixa da promoção (inauguração) e observação embaixo dos planos */
+.clube-promo {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 clamp(1.75rem, 4vw, 2.25rem);
+  padding: .6rem 1.1rem;
+  border-radius: 999px;
+  background: #E3C48E;
+  color: var(--cacau);
+  font-weight: 600;
+  font-size: .95rem;
+  box-shadow: 0 10px 22px -14px rgba(0, 0, 0, .55);
+}
+.clube-promo svg { width: 1.15rem; height: 1.15rem; flex: none; fill: var(--rose-700); }
+@media (max-width: 559px) { .clube-promo { border-radius: 16px; } }
+.clube-nota { margin-top: 1.25rem; font-size: .93rem; color: rgba(255, 255, 255, .86); }
 
 .clube-vantagens { list-style: none; margin: clamp(2.25rem, 5vw, 3rem) 0 0; padding: 0; display: grid; gap: 1.25rem; }
 @media (min-width: 860px) { .clube-vantagens { grid-template-columns: repeat(3, 1fr); gap: 1.75rem; } }
